@@ -30,6 +30,29 @@ def show_schedule(path, log):
             print(f"  {name:26s} infeasible: {r['reason']}")
 
 
+def show_dispatch(path, installed, log):
+    """Hardware is fixed first and checked against the cap; only then are jobs scheduled on it."""
+    params = {"config": Path(path).name, "installed": installed}
+    try:
+        config = json.loads(Path(path).read_text())
+        params["inputs"] = config
+        devices, jobs, cap, y = scheduler.load(config)
+        counts = ({k: int(v) for k, v in (x.split("=") for x in installed)} if installed
+                  else scheduler.select("improved", devices, jobs, cap, y))
+        result = scheduler.schedule_installed(devices, counts, jobs, cap, y)
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError) as e:
+        records.append(log, "fixed-inventory", params, status="failed", error=f"{type(e).__name__}: {e}")
+        raise SystemExit(f"dispatch failed: {e}")
+    records.append(log, "fixed-inventory", params, {k: v for k, v in result.items() if k != "assignments"})
+    print(f"{config.get('title', path)}\ninstalled ({'given' if installed else 'chosen by the optimiser'}): { {k: v for k, v in result['counts'].items() if v} }"
+          f"\n{result['tdp_w']/1000:g} of {cap/1000:g} kW rated TDP, {result['idle_devices']} device(s) idle. {result['label']}.\n"
+          f"  no schedule on this hardware can beat {result['lower_bound_s']:,.0f} s\n"
+          f"  optimised  {result['optimised_s']:10,.0f} s  (+{result['gap_to_bound']:.1%})")
+    for k in ("fifo", "greedy"):
+        r = result[k]
+        print(f"  {k:9s}  {r['median_s']:10,.0f} s  median of {result['orders']} arrival orders, {r['min_s']:,.0f} to {r['max_s']:,.0f}  ({r['over_optimised']:.2f}x optimised)")
+
+
 def show_study(log):
     result = study.exact_gaps(log, 100, seed=99)   # seed 99 was held out while the local search was written
     print("gap to the proven optimum, 100 small random cases")
@@ -85,6 +108,10 @@ def run(a):
         show_study(a.log)
     elif a.cmd == "schedule":
         show_schedule(a.config, a.log)
+    elif a.cmd == "dispatch":
+        show_dispatch(a.config, a.installed, a.log)
+    elif a.cmd == "float32":
+        bench.run_float32(a.log, a.sizes, a.launches)
     elif a.cmd == "report":
         print(f"wrote {report.export(a.log, a.out)}")
     elif a.cmd == "verify":
@@ -92,7 +119,6 @@ def run(a):
         print(("OK: " if ok else "FAILED: ") + message)
         return 0 if ok else 1
     return 0
-
 
 
 def main(argv=None):
@@ -112,6 +138,12 @@ def main(argv=None):
     sub.add_parser("study", help="modelled scheduling experiments")
     s = sub.add_parser("schedule", help="one scenario file, every policy")
     s.add_argument("config")
+    d = sub.add_parser("dispatch", help="fixed installed hardware: check the cap, then compare job scheduling with FIFO")
+    d.add_argument("config")
+    d.add_argument("--installed", nargs="+", default=[], metavar="NAME=COUNT", help="default: the optimiser's choice")
+    f = sub.add_parser("float32", help="CPU float32 against GPU float32 at the same distance from the CPU float64 answer")
+    f.add_argument("--sizes", type=int, nargs="+", default=[127, 255, 511, 1023, 2047], help="each must be 2^k - 1")
+    f.add_argument("--launches", type=int, default=6, help="new processes per case")
     r = sub.add_parser("report", help="export Markdown, CSV and JSON")
     r.add_argument("--out", default=str(ROOT / "reports"))
     sub.add_parser("verify", help="check the log's hash chain")
@@ -120,7 +152,7 @@ def main(argv=None):
     try:
         return run(a)
     except Exception as e:                       # kind "command": the report must not read it as a result
-        if a.cmd in ("converge", "cavity", "bench", "kernel", "profile", "live", "study"):
+        if a.cmd in ("converge", "cavity", "bench", "kernel", "profile", "live", "study", "float32"):
             records.append(a.log, "command", {k: v for k, v in vars(a).items() if k != "log"}, status="failed", error=f"{type(e).__name__}: {e}")
         raise
 
