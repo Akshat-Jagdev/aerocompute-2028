@@ -75,7 +75,7 @@ with tabs[0]:
         base = alt.Chart(pd.DataFrame(points)).encode(
             x=alt.X("n:Q", scale=alt.Scale(type="log", base=2), title="Grid points per side", axis=alt.Axis(values=[h["n"] for h in head], grid=False)),
             color=colour(SERIES))
-        y = alt.Y("ms:Q", scale=alt.Scale(type="log"), title="Median time, ms (log scale, lower is better)")
+        y = alt.Y("ms:Q", scale=alt.Scale(type="log"), title="Median time, ms (log scale, lower is better)", axis=alt.Axis(tickCount=5))
         tip = ["series", "variant", "n", alt.Tooltip("ms:Q", format=",.2f"), alt.Tooltip("low:Q", format=",.2f"), alt.Tooltip("high:Q", format=",.2f")]
         show(base.mark_line(strokeWidth=2).encode(y=y) + base.mark_rule(strokeWidth=2).encode(y="low:Q", y2="high:Q")
              + base.mark_point(size=80, filled=True, opacity=1).encode(y=y, tooltip=tip), 380)
@@ -83,7 +83,8 @@ with tabs[0]:
     failed = [r for r in rows if r["test"] == "matched" and r["status"] == "failed"]
     if failed:
         st.subheader("Solvers that could not reach the target")
-        st.dataframe(pd.DataFrame(failed)[["n", "method", "dtype", "backend", "error"]], hide_index=True, width="stretch")
+        st.dataframe(pd.DataFrame([{"grid": f"{r['n']}²", "solver": "multigrid, float32 only", "backend": r["backend"], "closest error, as a multiple of the grid's best": round(r["error_ratio"], 2),
+                                    "target": 1.05} for r in failed]), hide_index=True, width="stretch")
         st.caption("Float32 on its own stops being accurate enough as the grid grows. Correcting it with a float64 residual fixes this on every device.")
     with st.expander("All benchmark rows"):
         st.dataframe(pd.DataFrame(rows).drop(columns=["times_s"]), hide_index=True, width="stretch")
@@ -109,14 +110,15 @@ with tabs[1]:
             step = k[1]
             cells = pd.DataFrame({"x": np.repeat(k, len(k)), "y": np.tile(k, len(k)), "psi": -psi.ravel()})
             cells["x2"], cells["y2"] = cells.x + step, cells.y + step
-            show(alt.Chart(cells).mark_rect().encode(x=alt.X("x:Q", title="x", axis=alt.Axis(grid=False)), x2="x2", y=alt.Y("y:Q", title="Height", axis=alt.Axis(grid=False)), y2="y2",
-                 color=alt.Color("psi:Q", title="Stream function (magnitude)", scale=alt.Scale(range=["#ffffff", "#84b9f3", "#0e3d7e"])), tooltip=[alt.Tooltip("psi:Q", format=".4f")]), 380)
+            show(alt.Chart(cells).mark_rect().encode(x=alt.X("x:Q", title="x", scale=alt.Scale(domain=[0, 1 + step], nice=False), axis=alt.Axis(grid=False)), x2="x2", y=alt.Y("y:Q", title="Height", scale=alt.Scale(domain=[0, 1 + step], nice=False), axis=alt.Axis(grid=False)), y2="y2",
+                 color=alt.Color("psi:Q", title="Stream function (magnitude)", legend=alt.Legend(orient="right"), scale=alt.Scale(range=["#ffffff", "#84b9f3", "#0e3d7e"], interpolate="rgb")), tooltip=[alt.Tooltip("psi:Q", format=".4f")]), 380)
             st.caption("The lid at the top moves right and drives one main vortex.")
         gc, ref, table = res["grid_convergence"], res["spectral_reference"] or {}, []
         for key, label in (("u_min", "Lowest u"), ("v_max", "Highest v"), ("v_min", "Lowest v"), ("psi_min", "Vortex strength")):
             table.append({"quantity": label, **{f"{g['cells']} cells": round(g[key], 5) for g in res["grids"]}, "observed order": gc[key]["order"] and round(gc[key]["order"], 2),
                           "extrapolated": gc[key]["extrapolated"] and round(gc[key]["extrapolated"], 5), "spectral reference": ref.get(key)})
-        st.dataframe(pd.DataFrame(table), hide_index=True, width="stretch")
+        st.dataframe(pd.DataFrame(table), hide_index=True, width="stretch",
+                     column_config={c: st.column_config.NumberColumn(format="%.5f") for c in [*(f"{g['cells']} cells" for g in res["grids"]), "extrapolated", "spectral reference"]})
     conv = last("convergence")
     if conv:
         st.subheader("Poisson solver: error and convergence")
@@ -126,17 +128,17 @@ with tabs[1]:
             grids["ideal"] = grids.l2_error.iloc[-1] * (grids.h / grids.h.iloc[-1]) ** 2
             x = alt.X("n:Q", scale=alt.Scale(type="log", base=2), title="Grid points per side", axis=alt.Axis(values=list(grids.n), grid=False))
             b = alt.Chart(grids).encode(x=x)
-            err = alt.Y("l2_error:Q", scale=alt.Scale(type="log"), title="Error against the exact solution", axis=alt.Axis(format=".0e"))
+            err = alt.Y("l2_error:Q", scale=alt.Scale(type="log"), title="Error against the exact solution", axis=alt.Axis(format=".0e", tickCount=4))
             show(b.mark_line(color=MUTED, strokeDash=[4, 4]).encode(y=alt.Y("ideal:Q", scale=alt.Scale(type="log")))
                  + b.mark_point(color=BLUE, size=80, filled=True, opacity=1).encode(y=err, tooltip=["n", alt.Tooltip("l2_error:Q", format=".2e"), alt.Tooltip("order:Q", format=".3f")]))
             st.caption("Points: measured. Dashed line: ideal second-order behaviour.")
         with right:
             hist = pd.DataFrame([{"iteration": i + 1, "series": name, "residual": v} for name, h in conv["result"]["histories"].items() for i, v in enumerate(h)])
-            names = list(conv["result"]["histories"])
+            names = ["multigrid, float64", "conjugate gradient, float64", "multigrid, float32 only"]
             show(alt.Chart(hist).mark_line(strokeWidth=2).encode(
                 x=alt.X("iteration:Q", scale=alt.Scale(type="log"), title="Iteration + 1 (log scale)", axis=alt.Axis(grid=False)),
                 y=alt.Y("residual:Q", scale=alt.Scale(type="log"), title="Relative residual", axis=alt.Axis(format=".0e")),
-                color=alt.Color("series:N", title=None, scale=alt.Scale(domain=names, range=[BLUE, ORANGE, YELLOW])), tooltip=["series", "iteration", alt.Tooltip("residual:Q", format=".2e")]))
+                color=alt.Color("series:N", title=None, scale=alt.Scale(domain=names, range=[BLUE, ORANGE, "#6a4ce2"])), tooltip=["series", "iteration", alt.Tooltip("residual:Q", format=".2e")]))
             st.caption(f"n = {conv['result']['history_n']}. Float32 alone levels off. An iteration costs different work in each method, so this is not a speed chart.")
 
 with tabs[2]:
@@ -156,7 +158,7 @@ with tabs[2]:
                  tooltip=["plan", "kind", alt.Tooltip("seconds:Q", format=".2f"), alt.Tooltip("low:Q", format=".2f", title="fastest run"), alt.Tooltip("high:Q", format=".2f", title="slowest run")]), 300)
         st.caption("Solo runtimes were measured one job at a time. Loaded runtimes were measured with every worker busy.")
         st.subheader("Why the solo plans were wrong")
-        scale = pd.DataFrame([{"workers": i + 1, "grid": f"{n}²", "slowdown": x / t[0]} for n, t in res["job_time_by_active_cpu_workers_s"].items() for i, x in enumerate(t)])
+        scale = pd.DataFrame([{"workers": i + 1, "grid": f"{n}²", "slowdown": x / t[0]} for n, t in sorted(res["job_time_by_active_cpu_workers_s"].items(), key=lambda x: int(x[0])) for i, x in enumerate(t)])
         grids_ = list(dict.fromkeys(scale.grid))
         show(alt.Chart(scale).mark_line(strokeWidth=2, point=alt.OverlayMarkDef(size=80, opacity=1)).encode(
             x=alt.X("workers:O", title="CPU workers running at once", axis=alt.Axis(labelAngle=0)), y=alt.Y("slowdown:Q", title="Time per job, relative to one worker", scale=alt.Scale(domainMin=1, zero=False)),
@@ -199,16 +201,16 @@ with tabs[3]:
         st.subheader("When does an accelerator earn its watts?")
         cells = pd.DataFrame(sens["result"]["cells"])
         cells["locked"] = cells.cpu_locked_share.map("{:.0%}".format)
-        h = alt.Chart(cells).encode(x=alt.X("speedup:O", title="Accelerator speed-up over one large CPU", axis=alt.Axis(labelAngle=0)), y=alt.Y("locked:O", title="Work that must stay on CPUs", sort=["0%", "10%", "25%", "50%"]))
-        show(h.mark_rect(stroke="#ffffff", strokeWidth=2).encode(color=alt.Color("gain_vs_cpu_only:Q", title="Gain over best CPU-only fleet", scale=alt.Scale(type="log", range=["#efefef", "#84b9f3", "#0e3d7e"])),
+        h = alt.Chart(cells).encode(x=alt.X("speedup:O", title="Accelerator speed-up over one large CPU", axis=alt.Axis(labelAngle=0)), y=alt.Y("locked:O", title="Work that must stay on CPUs", sort=["0%", "10%", "25%", "50%"], axis=alt.Axis(labelOverlap=False)))
+        show(h.mark_rect(stroke="#ffffff", strokeWidth=2).encode(color=alt.Color("gain_vs_cpu_only:Q", title="Gain over best CPU-only fleet", scale=alt.Scale(type="log", range=["#efefef", "#84b9f3", "#0e3d7e"], interpolate="rgb")),
              tooltip=["speedup", "locked", alt.Tooltip("gain_vs_cpu_only:Q", format=".2f"), alt.Tooltip("accelerator_tdp_share:Q", format=".0%"), alt.Tooltip("gap_to_bound:Q", format=".1%")])
-             + h.mark_text(fontSize=13).encode(text=alt.Text("gain_vs_cpu_only:Q", format=".2f"), color=alt.condition("datum.gain_vs_cpu_only > 2.4", alt.value("#ffffff"), alt.value(INK))), 240)
+             + h.mark_text(fontSize=13).encode(text=alt.Text("gain_vs_cpu_only:Q", format=".2f"), color=alt.condition("datum.gain_vs_cpu_only > 2.4", alt.value("#ffffff"), alt.value(INK))), 330)
         st.caption(f"Invented 700 W accelerator against a 400 W CPU: it must be more than {sens['params']['break_even_speedup']:.2f}x faster just to break even on rated TDP.")
     small = last("policy-exact")
     if small:
         st.subheader("Distance from the proven best plan, small random cases")
         st.dataframe(pd.DataFrame([{"policy": k, "median": f"{g['median']:.1%}", "90th percentile": f"{g['p90']:.1%}", "worst": f"{g['max']:.1%}", "could not cover all jobs": small["result"]["infeasible"][k]}
-                                   for k, g in small["result"]["gap_to_optimum"].items()]), hide_index=True, width="stretch")
+                                   for k, g in report.in_policy_order(small["result"]["gap_to_optimum"])]), hide_index=True, width="stretch")
 
 with tabs[4]:
     everything = records.read(LOG)
