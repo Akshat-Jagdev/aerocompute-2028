@@ -328,3 +328,12 @@ def test_cli_smoke(tmp_path):
     assert run("report", "--out", str(tmp_path / "r")).returncode == 0
     assert run("verify").returncode == 0
     assert run("schedule", "tests/no_such_file.json").returncode != 0
+
+
+# ---- dashboard ----
+def test_dashboard_renders_and_survives_an_impossible_budget():
+    from streamlit.testing.v1 import AppTest
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+    assert not app.exception and not app.error and len(app.metric) == 3
+    app.number_input[0].set_value(50.0).run()
+    assert not app.exception and "no hardware selection" in app.error[0].value
