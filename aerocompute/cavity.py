@@ -25,6 +25,19 @@ GHIA_V = {
     # x = 0.9063 is annotated "probably wrong" in the source used, so it is left out of the comparison
     400: np.array([0, -.12146, -.15663, -.19254, -.22847, np.nan, -.44993, -.38598, .05186, .30174, .30203, .28124, .22965, .20920, .19713, .18360, 0])}
 
+# Re = 100 centreline extrema of Botella & Peyret (1998, spectral), as tabulated by Khalid et al. (2025),
+# J. Mech. Eng. Sci. 19(2), doi:10.15282/jmes.19.2.2025.2.0830. Ghia's u_min (-0.21090) is 1.5% off these.
+SPECTRAL_RE100 = {"u_min": -0.21404, "v_max": 0.17957, "v_min": -0.25380}
+
+
+def extrema(result):
+    """Centreline extrema from a cubic spline, so they are not limited to grid nodes."""
+    from scipy.interpolate import CubicSpline
+    mid, s, fine = result["cells"] // 2, np.linspace(0, 1, result["cells"] + 1), np.linspace(0, 1, 20001)
+    u, v = CubicSpline(s, result["u"][mid, :])(fine), CubicSpline(s, result["v"][:, mid])(fine)
+    return {"u_min": float(u.min()), "v_max": float(v.max()), "v_min": float(v.min()),
+            "psi_min": float(result["psi"].min())}
+
 
 def solve(cells, re, backend=None, tol=1e-7, max_time=100.0):
     """March to steady state on a (cells+1)^2 grid. Index order is [x, y].
