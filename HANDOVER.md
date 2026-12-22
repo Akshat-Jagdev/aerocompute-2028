@@ -137,7 +137,7 @@ Codex's sandbox.
 | 3. "Best CPU-only fleet" | Reworded to rate-optimised. No finite-batch optimum was computed |
 | 4. Break-even rule | Limited to large fleets in the documents |
 | 5. "Dynamic" saw the future | Fixed with shared queues per device type, and each job keeps its noise under every policy. 11,976 s became 11,171 s |
-| 6. 1% repeatability | Now "about 4%" over four sessions |
+| 6. 1% repeatability | Now 2.3% over four sessions |
 | 7. Bandwidth as cause | Reworded as the likely reason |
 | Low: aborts not logged | README reworded. No supervising launcher was added |
 | Note under claim 7: 39x mixes precision | Now 21x at equal precision everywhere |
