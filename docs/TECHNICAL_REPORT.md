@@ -123,8 +123,9 @@ nothing. The local search did not help at this scale either.
 
 I do not headline gains over greedy. Some are above 200 times, but only because greedy leaves almost no CPUs for CPU-only work.
 
-**Wrong estimates.** With large runtime errors (sigma 0.6), a fixed plan took 13,425 s against 4,800 s with perfect estimates.
-Dispatching jobs as devices became free cut that to 11,991 s.
+**Wrong estimates.** With large runtime errors (sigma 0.6), a fixed plan took 13,425 s, and choosing a device as each job came up
+took 11,991 s. With perfect estimates both took 4,800 s. Part of the increase is not a planning failure: this noise also makes the
+average job about 20% longer.
 
 ## 6. Limitations
 
