@@ -170,6 +170,37 @@ def dispatch(devices, counts, todo, policy):
     return {"makespan_s": max(finish), "assignments": placed}
 
 
+def improve_inventory(devices, jobs, cap_w, counts, y=1.0, evaluations=200):
+    """Hill-climb the MILP inventory on the real finite batch: swap 0-2 units of one type for others.
+
+    The MILP optimises a steady-state rate, which is loose when a batch has few jobs per device.
+    """
+    todo = arrival_order(jobs)
+    best, left = dispatch(devices, counts, todo, "lpt")["makespan_s"], evaluations
+    moved = True
+    while moved and left > 0:
+        moved = False
+        for out, drop, into in [(a, k, b) for a in devices for k in (0, 1, 2) for b in devices if a is not b]:
+            trial = dict(counts)
+            trial[out.name] -= drop
+            if trial[out.name] < 0 or left <= 0:
+                continue
+            unit = weighted_tdp([into], {into.name: 1}, y)
+            room = cap_w - weighted_tdp(devices, trial, y)
+            trial[into.name] += min(into.available - trial[into.name], int((room + 1e-9) // unit) if unit else into.available)
+            if trial[into.name] <= counts[into.name]:
+                continue
+            left -= 1
+            try:
+                time = dispatch(devices, trial, todo, "lpt")["makespan_s"]
+            except Infeasible:
+                continue
+            if time < best * (1 - 1e-9):
+                best, counts, moved = time, trial, True
+                break
+    return counts
+
+
 def lower_bound(devices, jobs, cap_w, y=1.0):
     """No schedule on ANY inventory within the cap can beat this.
 
@@ -231,12 +262,16 @@ POLICIES = {                                 # name: (inventory, dispatch)
     "optimised inventory, fifo": ("optimised", "fifo"),
     "greedy inventory, lpt": ("greedy", "lpt"),
     "optimised": ("optimised", "lpt"),
+    "optimised + local search": ("improved", "lpt"),
 }
 
 
 def select(kind, devices, jobs, cap_w, y=1.0):
     if kind == "greedy":
         return greedy_inventory(devices, jobs, cap_w, y)
+    if kind == "improved":
+        return improve_inventory(devices, jobs, cap_w, select("optimised", devices, jobs, cap_w, y), y,
+                                 200 if sum(d.available for d in devices) <= 50 else 12)
     pool = [d for d in devices if d.kind == "cpu"] if kind == "cpu-only" else devices
     if not pool:
         raise Infeasible("no CPU in the catalogue")
