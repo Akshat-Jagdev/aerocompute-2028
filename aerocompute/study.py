@@ -4,7 +4,7 @@ import random
 import statistics
 
 from . import records, scheduler
-from .scheduler import Device, Infeasible, Job
+from .scheduler import Device, Job
 
 
 def summary(values):
@@ -76,8 +76,7 @@ def sensitivity(log, speedups=(1.0, 1.5, 1.75, 2.0, 3.0, 5.0, 10.0), shares=(0.0
             best = r["optimised"]
             cell |= {"gap_to_bound": best["gap_to_bound"], "counts": best["counts"],
                      "accelerator_tdp_share": best["counts"]["hypo-acc"] * 700 / cap,
-                     "gain_vs_cpu_only": cell["cpu-only"] / cell["optimised"],
-                     "gain_vs_greedy": cell["greedy"] / cell["optimised"] if cell["greedy"] else None}
+                     "gain_vs_cpu_only": cell["cpu-only"] / cell["optimised"]}
             cells.append(cell)
     records.append(log, "policy-sensitivity", {"speedups": list(speedups), "shares": list(shares), "cap_w": cap,
                                                "break_even_speedup": 700 / 400}, {"cells": cells})
