@@ -70,3 +70,15 @@ Always pass `--log`, so the published log is not extended by accident.
 ## Codex review
 
 For each finding: severity, file and line, how to reproduce it, and the suggested fix. List what was checked and found correct too.
+
+### Independent review checkpoint — 22 December 2026
+
+Owner: Codex. Scope: review only; only HANDOVER.md is edited. Claude Code remains the next implementation owner. Review is still in progress.
+
+* Initial working tree was clean (HEAD c6985bf). `.venv/bin/python -m pytest -q` aborted during collection at `tests/test_all.py:16`, importing PyTorch, exit 134. A standalone `.venv/bin/python -c 'import torch'` reproduced `bad err=11 in Xbyak::Error`. No test pass is claimed.
+* `.venv/bin/python -m aerocompute verify` passed: 160 records, head 9731398db327. Verification is read-only. The separate mains log also verifies (50 records, b43400695187). `report.markdown(...) + "\n"` exactly equals reports/report.md.
+* **High — duplicate job names silently fabricate a schedule.** `aerocompute/scheduler.py:200` overwrites earlier Job objects in `by_name`; `_check` (line 85) never rejects duplicate job names. Reproduce with one `Device('c','cpu',100,64,1)`, jobs `Job('x',1,1,{'c':100})` and `Job('x',1,1,{'c':1})`, then `schedule_installed(devices, {'c':1}, jobs, 100)`. Observed: lower bound 101 s, optimised 2 s, gap -98.02%; both assignments become 1 s. This does not refute the mathematical bound: the returned schedule has lost the original work. Fix: require unique job names at every public entry point or preserve job identities throughout dispatch/rebalance; independently validate job multiplicities and original durations.
+* **High — invalid Y bypasses the installed cap.** `aerocompute/scheduler.py:66` validates the cap/counts but never Y; `weighted_tdp` at line 63 accepts negative and NaN weights. Reproduce with devices `Device('c','cpu',400,64,1)` and `Device('g','noncpu',700,64,1)`, counts `{'c':1,'g':1}`, cap 125, Y=-1. `check_inventory` returns -300 W; `schedule_installed(..., [Job('j',1,1,{'c':10,'g':1})], 125, -1)` succeeds with a 1 s schedule. Y=NaN makes `check_inventory` return NaN without rejecting the inventory. Fix: require finite positive Y and finite positive cap/ratings, centrally, before optimisation or inventory checks; add negative/NaN regressions. This does not affect the recorded Y=1 experiments.
+* Read PDF pages 47, 64–65, 67–69 and 71 directly using PDFKit. F4.10.7 requires the FIA TDPL, issued each ADP, and FIA-selected values where necessary; F4.10.8 counts installed processors and explicitly lists X=125 kW, Y=1.0 for 2028 and 2030. The document's 2029 carry-forward interpretation is appropriately labelled as inference.
+
+Next: finish adversarial valid-input scheduler checks, audit numerical prose and benchmark methodology, then record the final checked-correct/unchecked list here. Fresh GPU timing is currently blocked by PyTorch import; process inspection is also denied (`ps: operation not permitted`), so machine idleness cannot be established.
