@@ -12,7 +12,7 @@ hardware nominations change rarely (F4.9.5: at most one change per three months)
              lpt = longest first, earliest finish
 """
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
@@ -51,12 +51,35 @@ class Infeasible(ValueError):
     pass
 
 
+class OverBudget(Infeasible):
+    pass
+
+
 def eligible(job, dev):
     return dev.name in job.runtime_s and job.mem_gb <= dev.mem_gb
 
 
 def weighted_tdp(devices, counts, y=1.0):
     return sum(d.tdp_w * counts.get(d.name, 0) * (1.0 if d.kind == "cpu" else y) for d in devices)
+
+
+def check_inventory(devices, counts, cap_w, y=1.0):
+    """Is this INSTALLED hardware allowed? Jobs are not an argument: a device costs its rated TDP busy or idle.
+
+    The catalogue stands in for the FIA's TDP list (F4.10.7: only listed devices may be used). Returns the total in watts.
+    """
+    if not cap_w > 0:
+        raise ValueError("power cap must be > 0")
+    available = {d.name: d.available for d in devices}
+    for name, n in counts.items():
+        if name not in available:
+            raise ValueError(f"'{name}' is not in the device catalogue")
+        if int(n) != n or not 0 <= n <= available[name]:
+            raise ValueError(f"{name}: installed count must be an integer from 0 to {available[name]}")
+    total = weighted_tdp(devices, counts, y)
+    if total > cap_w * (1 + 1e-9):
+        raise OverBudget(f"installed hardware is rated {total:,.0f} W, over the {cap_w:,.0f} W cap (idle devices count)")
+    return total
 
 
 def _check(devices, jobs, cap_w):
@@ -170,6 +193,59 @@ def dispatch(devices, counts, todo, policy):
         placed.append({"job": job.name, "device": slots[i].name, "slot": i, "start_s": finish[i], "end_s": finish[i] + t})
         finish[i] += t
     return {"makespan_s": max(finish), "assignments": placed}
+
+
+def optimise_dispatch(devices, counts, jobs):
+    """Best of longest-first and a MILP that splits job types between device types, then runs longest-first in each."""
+    best = dispatch(devices, counts, arrival_order(jobs), "lpt")
+    kinds = [d for d in devices if counts.get(d.name, 0)]
+    K, J = len(kinds), len(jobs)
+    unit = sum(j.count * min(j.runtime_s.values()) for j in jobs)
+    rows, lo, hi = np.zeros((J + K, J * K + 1)), np.zeros(J + K), np.zeros(J + K)
+    upper = np.full(J * K + 1, np.inf)
+    for j, job in enumerate(jobs):               # every job placed once
+        rows[j, j * K:(j + 1) * K] = 1
+        lo[j] = hi[j] = job.count
+        for k, d in enumerate(kinds):            # average load of each device type <= finish time
+            upper[j * K + k] = job.count if eligible(job, d) else 0
+            rows[J + k, j * K + k] = job.runtime_s.get(d.name, 0) / unit
+    for k, d in enumerate(kinds):
+        rows[J + k, -1], lo[J + k] = -counts[d.name], -np.inf
+    c = np.zeros(J * K + 1)
+    c[-1] = 1
+    res = milp(c, constraints=LinearConstraint(rows, lo, hi), bounds=Bounds(np.zeros(J * K + 1), upper),
+               integrality=[1] * (J * K) + [0], options={"time_limit": 10, "mip_rel_gap": 1e-6})
+    if res.x is None:                            # out of time: longest-first is still a valid schedule
+        return best
+    placed, first_slot = [], 0
+    for k, d in enumerate(kinds):
+        todo = [job for j, job in enumerate(jobs) for _ in range(int(round(res.x[j * K + k])))]
+        if todo:
+            placed += [a | {"slot": a["slot"] + first_slot} for a in dispatch([d], counts, todo, "lpt")["assignments"]]
+        first_slot += counts[d.name]
+    split = {"makespan_s": max(a["end_s"] for a in placed), "assignments": placed}
+    return min(best, split, key=lambda r: r["makespan_s"])
+
+
+def schedule_installed(devices, counts, jobs, cap_w, y=1.0, orders=20):
+    """Scheduling only: the installed hardware is given and must already be within the cap.
+
+    FIFO and greedy depend on arrival order, so they are run on several random orders.
+    """
+    _check(devices, jobs, cap_w)
+    tdp = check_inventory(devices, counts, cap_w, y)
+    counts = {d.name: counts.get(d.name, 0) for d in devices}
+    bound = lower_bound([replace(d, available=counts[d.name]) for d in devices], jobs, cap_w, y)
+    best = optimise_dispatch(devices, counts, jobs)
+    out = {"counts": counts, "tdp_w": tdp, "cap_w": cap_w, "y": y, "orders": orders, "lower_bound_s": bound,
+           "idle_devices": sum(counts.values()) - len({a["slot"] for a in best["assignments"]}),
+           "optimised_s": best["makespan_s"], "gap_to_bound": best["makespan_s"] / bound - 1, "assignments": best["assignments"],
+           "label": "MODELLED from runtime estimates and rated TDP; not measured"}
+    for policy in ("fifo", "greedy"):
+        times = sorted(dispatch(devices, counts, arrival_order(jobs, seed), policy)["makespan_s"] for seed in range(orders))
+        out[policy] = {"median_s": float(np.median(times)), "min_s": times[0], "max_s": times[-1],
+                       "over_optimised": float(np.median(times)) / best["makespan_s"]}
+    return out
 
 
 def improve_inventory(devices, jobs, cap_w, counts, y=1.0, evaluations=200):
