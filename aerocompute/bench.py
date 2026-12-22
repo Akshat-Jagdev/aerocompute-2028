@@ -1,8 +1,9 @@
 """Measurements: matched-accuracy solve times, a raw kernel test, grid convergence, cavity validation.
 
 Matched accuracy means every timed solve ends with total error <= 1.05 x the discretisation error of
-its grid. Each solver gets the loosest stopping tolerance (a power of ten) that achieves this. A solver
-that cannot achieve it is recorded as failed, not timed.
+its grid. Each solver gets the loosest stopping tolerance (a power of ten) that achieves this. If none does,
+multigrid gets the smallest fixed number of cycles that does. A solver that still misses is recorded as
+failed, not timed.
 """
 import math
 import multiprocessing as mp
@@ -49,10 +50,12 @@ def ratio_ci(slow, fast, draws=4000, seed=0):
     return float(np.median(a) / np.median(b)), [float(q) for q in np.quantile(r, [0.025, 0.975])]
 
 
-def run_solver(method, be, u0, b, tol):
+def run_solver(method, be, u0, b, tol, cycles=None):
     """Host arrays in, host array out: transfers to and from the device are part of the cost."""
     if method == "dst":
         return solver.dst_direct(u0, b), 1, True
+    if cycles:
+        return float32_solve(be, u0, b, cycles), cycles, True
     u, its, converged, _ = ITERATIVE[method](be, u0, b, tol=tol, **({"max_iter": 20} if method != "cg" else {}))
     return u, its, converged
 
@@ -75,6 +78,17 @@ def calibrate(method, be, u0, b, exact, floor):
         if not converged:
             break                               # a tighter tolerance cannot converge either
     return None, best
+
+
+def cycles_for_target(be, u0, b, exact, floor, most=20):
+    """Fewest V-cycles whose answer meets the target, or None. Float32 error wanders once the residual stalls,
+    so a residual test can miss an acceptable answer."""
+    mg, u, rhs = solver.Multigrid(be, u0.shape[0] - 2), be.array(u0), be.array(b)
+    for k in range(1, most + 1):
+        mg.cycle(u, rhs)
+        if solver.l2_error(be.numpy(u), exact) <= ACCURACY * floor:
+            return k
+    return None
 
 
 def solver_cases(n):
@@ -117,28 +131,30 @@ def run_matched(log, sizes=(127, 255, 511, 1023, 2047), repeats=15, seed=2028):
                 run_solver(method, be, u0, b, 1e-2)
                 cold = time.perf_counter() - t
                 tol, ratio = calibrate(method, be, u0, b, exact, floor)
+                cycles = cycles_for_target(be, u0, b, exact, floor) if tol is None and method == "mg" else None
             except (ValueError, RuntimeError) as e:
                 records.append(log, "benchmark", params, status="failed", error=str(e), env=env)
                 continue
-            if tol is None:
-                error = f"no reachable tolerance meets the accuracy target; closest stopping point {ratio:.2f} x discretisation error"
+            if tol is None and cycles is None:
+                error = f"no reachable tolerance, or cycle count up to 20, meets the accuracy target; closest stopping point {ratio:.2f} x discretisation error"
                 records.append(log, "benchmark", params, {"error_ratio": ratio}, "failed", error, env)
                 print(f"n={n:5d} {method:10s} {dtype} {name:9s} FAILED {error}")
                 continue
-            ready.append({"params": params, "be": be, "tol": tol, "cold": cold, "times": []})
+            ready.append({"params": params, "be": be, "tol": tol, "cycles": cycles, "cold": cold, "times": [], "errors": []})
         for _ in range(repeats):
             order.shuffle(ready)
             for case in ready:
                 p = case["params"]
                 case["be"].sync()
                 t = time.perf_counter()
-                u, its, _ = run_solver(p["method"], case["be"], u0, b, case["tol"])
+                u, its, _ = run_solver(p["method"], case["be"], u0, b, case["tol"], case["cycles"])
                 case["times"].append(time.perf_counter() - t)   # result is already back on the host
+                case["errors"].append(solver.l2_error(u, exact))
                 case["last"] = (u, its)
         for case in sorted(ready, key=lambda c: statistics.median(c["times"])):
             p, be, (u, its) = case["params"], case["be"], case["last"]
-            error = solver.l2_error(u, exact)
-            result = {**stats(case["times"]), "tol": case["tol"], "iterations": its, "l2_error": error,
+            error = float(np.max(case["errors"]))        # worst of all timed answers; NaN stays NaN
+            result = {**stats(case["times"]), "tol": case["tol"], "fixed_cycles": case["cycles"], "iterations": its, "l2_error": error,
                       "error_ratio": error / floor, "rel_residual": solver.true_relative_residual(u, b, u0),
                       "cold_first_call_s": case["cold"], "transfer_round_trip_s": transfer_time(be, u0),
                       "grid_bytes": int(u0.size * np.dtype(p["dtype"]).itemsize), "energy": ENERGY}
@@ -178,12 +194,13 @@ def float32_launch(name, n, cycles, repeats):
     ref = solver.dst_direct(u0, b)
     if name != "numpy":
         import torch  # noqa: F401  Python import time is not solver warm-up
-    times, up, down = [], [], []
+    times, up, down, errors = [], [], [], []
     for _ in range(1 + repeats):
         t = time.perf_counter()
         be = solver.Backend(name, "float32")
         u = float32_solve(be, u0, b, cycles)
         times.append(time.perf_counter() - t)
+        errors.append(distance(u, ref))
     for _ in range(1 + repeats):                 # the same copies again, timed separately
         t = time.perf_counter()
         a, _ = be.array(u0), be.array(b)
@@ -192,7 +209,7 @@ def float32_launch(name, n, cycles, repeats):
         t = time.perf_counter()
         be.numpy(a)
         down.append(time.perf_counter() - t)
-    return {"first_s": times[0], "warm_s": statistics.median(times[1:]), "error": distance(u, ref),
+    return {"first_s": times[0], "warm_s": statistics.median(times[1:]), "error": float(np.max(errors)),   # first and warm solves
             "copy_s": statistics.median(up[1:]) + statistics.median(down[1:])}
 
 
@@ -215,7 +232,7 @@ def run_float32(log, sizes=(127, 255, 511, 1023, 2047), launches=6, repeats=5, s
     rows = []
     for (name, n), r in sorted(runs.items(), key=lambda x: (x[0][1], x[0][0])):
         # repeats inside one process are not independent, so the interval is over launches
-        rows.append({"n": n, "backend": name, "cycles": cycles[name, n], "error": max(x["error"] for x in r),
+        rows.append({"n": n, "backend": name, "cycles": cycles[name, n], "error": float(np.max([x["error"] for x in r])),
                      "warm": stats([x["warm_s"] for x in r]), "first": stats([x["first_s"] for x in r]),
                      "copy_s": statistics.median(x["copy_s"] for x in r)})
     pairs = []
@@ -230,7 +247,7 @@ def run_float32(log, sizes=(127, 255, 511, 1023, 2047), launches=6, repeats=5, s
         print(f"n={n:5d} {pair['cpu']} {cpu['warm']['median_s']*1e3:.2f} ms  {pair['gpu']} {gpu['warm']['median_s']*1e3:.2f} ms  "
               f"GPU speed-up {pair['warm_speedup']:.2f} [{pair['warm_speedup_ci'][0]:.2f}, {pair['warm_speedup_ci'][1]:.2f}]  "
               f"first solve {pair['first_speedup']:.3f}  errors {cpu['error']:.2e} {gpu['error']:.2e}")
-    failed = [r for r in rows if r["error"] > TARGET]
+    failed = [r for r in rows if not r["error"] <= TARGET]
     records.append(log, "float32-match", {"sizes": list(sizes), "launches": launches, "repeats": repeats, "target": TARGET, "seed": seed},
                    {"rows": rows, "pairs": pairs}, "failed" if failed else "ok", "a timed solve missed the target" if failed else None, env)
     return pairs
