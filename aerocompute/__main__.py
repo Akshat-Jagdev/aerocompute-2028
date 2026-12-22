@@ -61,28 +61,7 @@ def show_cavity(log):
                       + (f"  spectral {ref:.5f}" if ref else ""))
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(prog="aerocompute", description=__doc__)
-    ap.add_argument("--log", default=str(LOG), help="append-only experiment log")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("detect", help="what hardware is really available")
-    sub.add_parser("converge", help="Poisson: error against the exact solution on five grids")
-    sub.add_parser("cavity", help="Navier-Stokes cavity: grid refinement and published values")
-    b = sub.add_parser("bench", help="time to equal accuracy, every solver and backend")
-    b.add_argument("--sizes", type=int, nargs="+", default=[127, 255, 511, 1023, 2047], help="each must be 2^k - 1")
-    b.add_argument("--repeats", type=int, default=15)
-    sub.add_parser("kernel", help="raw stencil rate and cavity run time per backend")
-    sub.add_parser("profile", help="where one multigrid cycle spends its time")
-    li = sub.add_parser("live", help="execute real schedules on this machine's CPU cores and GPU")
-    li.add_argument("--rounds", type=int, default=5)
-    sub.add_parser("study", help="modelled scheduling experiments")
-    s = sub.add_parser("schedule", help="one scenario file, every policy")
-    s.add_argument("config")
-    r = sub.add_parser("report", help="export Markdown, CSV and JSON")
-    r.add_argument("--out", default=str(ROOT / "reports"))
-    sub.add_parser("verify", help="check the log's hash chain")
-    a = ap.parse_args(argv)
-
+def run(a):
     if a.cmd == "detect":
         env = records.environment()
         print(json.dumps(env, indent=1))
@@ -113,6 +92,37 @@ def main(argv=None):
         print(("OK: " if ok else "FAILED: ") + message)
         return 0 if ok else 1
     return 0
+
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="aerocompute", description=__doc__)
+    ap.add_argument("--log", default=str(LOG), help="append-only experiment log")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("detect", help="what hardware is really available")
+    sub.add_parser("converge", help="Poisson: error against the exact solution on five grids")
+    sub.add_parser("cavity", help="Navier-Stokes cavity: grid refinement and published values")
+    b = sub.add_parser("bench", help="time to equal accuracy, every solver and backend")
+    b.add_argument("--sizes", type=int, nargs="+", default=[127, 255, 511, 1023, 2047], help="each must be 2^k - 1")
+    b.add_argument("--repeats", type=int, default=15)
+    sub.add_parser("kernel", help="raw stencil rate and cavity run time per backend")
+    sub.add_parser("profile", help="where one multigrid cycle spends its time")
+    li = sub.add_parser("live", help="execute real schedules on this machine's CPU cores and GPU")
+    li.add_argument("--rounds", type=int, default=5)
+    sub.add_parser("study", help="modelled scheduling experiments")
+    s = sub.add_parser("schedule", help="one scenario file, every policy")
+    s.add_argument("config")
+    r = sub.add_parser("report", help="export Markdown, CSV and JSON")
+    r.add_argument("--out", default=str(ROOT / "reports"))
+    sub.add_parser("verify", help="check the log's hash chain")
+    a = ap.parse_args(argv)
+
+    try:
+        return run(a)
+    except Exception as e:                       # kind "command": the report must not read it as a result
+        if a.cmd in ("converge", "cavity", "bench", "kernel", "profile", "live", "study"):
+            records.append(a.log, "command", {k: v for k, v in vars(a).items() if k != "log"}, status="failed", error=f"{type(e).__name__}: {e}")
+        raise
 
 
 if __name__ == "__main__":
