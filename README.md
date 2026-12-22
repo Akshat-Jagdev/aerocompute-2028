@@ -38,6 +38,7 @@ L="--log results/mine.jsonl"
 .venv/bin/python -m aerocompute $L schedule configs/illustrative_125kw.json
 .venv/bin/python -m aerocompute $L bench       # time to equal accuracy, CPU and GPU
 .venv/bin/python -m aerocompute $L kernel      # raw stencil rate, cavity per backend
+.venv/bin/python -m aerocompute $L profile     # where a multigrid cycle spends its time
 .venv/bin/python -m aerocompute $L live        # run real schedules on CPU cores plus GPU
 .venv/bin/python -m aerocompute $L verify
 .venv/bin/python -m aerocompute $L report --out reports/mine
