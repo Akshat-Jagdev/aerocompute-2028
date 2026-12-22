@@ -20,7 +20,8 @@ R1 holds two versions of Article F4. The **body** applies in 2027. **Appendix F2
 **"125 kW combined rated TDP": confirmed, with conditions.**
 F4.10.8, p. 68-69: TTDP = Σ TDP(CPU) + Y · Σ TDP(non-CPU) ≤ X, with X = 125 kW and Y = 1.0. The table has rows for 2028 and 2030 only. There is no 2029 row, and the "Changes for 2029" section says "None", so I read 2029 as carrying on from 2028. That is my reading, not a quoted rule.
 
-* It counts processors **installed** in the Nominated Compute Resource, busy or idle.
+* It counts processors **installed** in the Nominated Compute Resource. The formula has no term for use, so an idle device counts
+  the same as a busy one. `check_inventory` in `scheduler.py` tests this.
 * Values come from an FIA list issued each period, and only listed processors may be used (F4.10.7, p. 68). I did not find that list published.
 * The other hardware in the resource (storage, network) is declared but is not in the sum.
 
