@@ -79,6 +79,8 @@ def optimise_inventory(devices, jobs, cap_w, y=1.0):
         for k, d in enumerate(devices):
             if not eligible(job, d):
                 upper[K + j * K + k] = 0
+    # solve in units of the batch's total work: in seconds, a long batch has a rate below the solver's tolerances
+    unit = sum(j.count * min(j.runtime_s.values()) for j in jobs)
     rows, lo, hi = [], [], []
 
     def row(coefs, low, high):
@@ -90,8 +92,8 @@ def optimise_inventory(devices, jobs, cap_w, y=1.0):
     row([(k, d.tdp_w * (1 if d.kind == "cpu" else y)) for k, d in enumerate(devices)], -np.inf, cap_w)
     for j, job in enumerate(jobs):           # sum_k x_jk = lam * count_j
         row([(K + j * K + k, 1) for k in range(K)] + [(nv - 1, -job.count)], 0, 0)
-    for k, d in enumerate(devices):          # busy-seconds per second <= devices
-        row([(K + j * K + k, job.runtime_s.get(d.name, 0)) for j, job in enumerate(jobs)] + [(k, -1)], -np.inf, 0)
+    for k, d in enumerate(devices):          # busy time per unit time <= devices
+        row([(K + j * K + k, job.runtime_s.get(d.name, 0) / unit) for j, job in enumerate(jobs)] + [(k, -1)], -np.inf, 0)
     c = np.zeros(nv)
     c[-1] = -1
     integrality = np.zeros(nv)
@@ -104,7 +106,7 @@ def optimise_inventory(devices, jobs, cap_w, y=1.0):
     if lam <= 1e-12:
         raise Infeasible("no hardware selection within the cap can run every job type")
     counts = {d.name: int(round(res.x[k])) for k, d in enumerate(devices)}
-    return counts, lam
+    return counts, lam / unit
 
 
 def greedy_inventory(devices, jobs, cap_w, y=1.0):
