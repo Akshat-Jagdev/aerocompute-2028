@@ -124,8 +124,23 @@ def test_float32_misses_the_accuracy_target_and_refinement_recovers_it():
     u0, b, exact = solver.problem(1023)
     floor = solver.l2_error(solver.dst_direct(u0, b), exact)
     be = solver.Backend("numpy", "float32")
-    assert bench.calibrate("mg", be, u0, b, exact, floor)[0] is None
+    assert bench.calibrate("mg", be, u0, b, exact, floor)[0] is None and bench.cycles_for_target(be, u0, b, exact, floor) is None
     assert bench.calibrate("mg-refined", be, u0, b, exact, floor)[0] is not None
+
+
+def test_fixed_cycles_reach_a_target_the_residual_test_misses():
+    u0, b, exact = solver.problem(511)
+    floor, be = solver.l2_error(solver.dst_direct(u0, b), exact), solver.Backend("numpy", "float32")
+    assert bench.calibrate("mg", be, u0, b, exact, floor)[0] is None
+    k = bench.cycles_for_target(be, u0, b, exact, floor)
+    assert solver.l2_error(bench.run_solver("mg", be, u0, b, None, k)[0], exact) <= bench.ACCURACY * floor
+
+
+def test_one_bad_timed_answer_is_not_hidden_by_a_good_last_one(monkeypatch):
+    u0, b, _ = solver.problem(31)
+    answers = iter([u0, u0, solver.dst_direct(u0, b)])
+    monkeypatch.setattr(bench, "float32_solve", lambda *_: next(answers))
+    assert bench.float32_launch("numpy", 31, 1, 2)["error"] == pytest.approx(1.0)
 
 
 def test_multigrid_rejects_unusable_input():
@@ -201,6 +216,27 @@ def test_over_budget_inventory_fails_even_when_every_extra_device_is_idle():
     for bad in ({"unlisted": 1}, {"c": 4}, {"c": -1}, {"c": 1.5}):
         with pytest.raises(ValueError):
             scheduler.check_inventory([CPU, ACC], bad, 1e6)
+
+
+def test_invalid_weights_and_duplicate_jobs_cannot_bypass_the_cap():
+    for y in (-1, math.nan, math.inf):
+        for call in (lambda: scheduler.check_inventory([CPU, ACC], {"c": 1, "a": 1}, 125, y),
+                     lambda: scheduler.optimise_inventory([CPU, ACC], [SMALL], 125, y), lambda: scheduler.greedy_inventory([CPU, ACC], [SMALL], 125, y)):
+            with pytest.raises(ValueError, match="y must be"):
+                call()
+    with pytest.raises(ValueError):
+        scheduler.check_inventory([CPU], {"c": 1}, math.inf)
+    twins = [Job("x", 1, 1, {"c": 100}), Job("x", 1, 1, {"c": 1})]
+    for call in (lambda: scheduler.schedule_installed([CPU], {"c": 1}, twins, 100), lambda: scheduler.exact([CPU], twins, 100),
+                 lambda: scheduler.optimise_dispatch([CPU], {"c": 1}, twins), lambda: scheduler.compare([CPU], twins, 100)):
+        with pytest.raises(ValueError, match="unique"):
+            call()
+
+
+def test_shared_queue_cannot_see_the_future():
+    jobs = [{"device": "d"}] * 3                             # two devices: job 3 starts when the first of jobs 1 and 2 ends
+    assert study.shared_queues(jobs, [1, 5, 2], {"d": 2, "unused": 0}) == 5
+    assert study.shared_queues(jobs, [100, 5, 2], {"d": 2}) == 100
 
 
 def test_fixed_inventory_schedule_is_valid_bounded_and_no_worse_than_fifo():
