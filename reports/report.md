@@ -170,10 +170,10 @@ Independent research prototype on generic equations. Not an FIA tool, no complia
 
 | n | 1 worker(s) | 2 worker(s) | 3 worker(s) | 4 worker(s) |
 |---|---|---|---|---|
-| 1023 | 1.00x | 1.29x | 2.01x | 2.87x |
 | 127 | 1.00x | 1.03x | 1.08x | 1.18x |
-| 2047 | 1.00x | 1.53x | 2.29x | 3.09x |
 | 511 | 1.00x | 1.01x | 1.20x | 1.54x |
+| 1023 | 1.00x | 1.29x | 2.01x | 2.87x |
+| 2047 | 1.00x | 1.53x | 2.29x | 3.09x |
 
 Second table: time per job relative to one CPU worker.
 
@@ -184,10 +184,10 @@ Second table: time per job relative to one CPU worker.
 | cpu-only | 42.1% | 135.2% | 334.7% | 0 |
 | fifo | 94.1% | 308.8% | 522.9% | 5 |
 | greedy | 31.3% | 113.0% | 281.2% | 5 |
+| optimised inventory, fifo | 58.2% | 200.0% | 556.6% | 0 |
 | greedy inventory, lpt | 21.9% | 109.6% | 281.2% | 5 |
 | optimised | 0.0% | 29.8% | 98.2% | 0 |
 | optimised + local search | 0.0% | 1.5% | 25.0% | 0 |
-| optimised inventory, fifo | 58.2% | 200.0% | 556.6% | 0 |
 
 ## Hypothetical 125 kW fleet (modelled, invented devices)
 
