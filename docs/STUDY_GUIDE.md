@@ -81,6 +81,7 @@ Each step: solve for ψ, set wall vorticity from the no-slip condition (Thom's f
   load hits every method alike.
 
 * Q: Why not report the raw stencil speed? *(It ignores accuracy, convergence and transfers. It is logged, but labelled as a kernel rate.)*
+* Q: The GPU is 1.11 times faster at 2047² in float32. When is that worth it? *(After about 4 solves. The first one pays for shader compilation.)*
 * Q: How would CUDA differ? *(It has float64 and separate memory. The code path exists but is **untested**.)*
 
 ## 6. Memory contention
@@ -98,6 +99,12 @@ If not, each slows down. That is why plans built from one-at-a-time timings were
 1. *Inventory*: a mixed-integer linear program (MILP) picks whole numbers of devices to maximise the steady rate of work.
 2. *Local search*: tries small swaps on the real batch, because a steady rate is a loose model for few jobs.
 3. *Dispatch*: longest job first, each to the device that would finish it earliest.
+
+**Hardware already installed?** `check_inventory` adds up the ratings and never looks at the jobs, so an idle device over the cap
+still fails. `schedule_installed` then keeps the hardware fixed: it splits job types between device types with a small MILP, and
+moves or swaps jobs off the last device to finish until nothing improves.
+
+* Q: Why does FIFO look so bad? *(It takes the first free device, however slow. Greedy earliest-finish is the fairer baseline.)*
 
 **Lower bound.** Any schedule finishing in time T achieves rate 1/T. The MILP gives the best possible rate, so no
 schedule can beat 1/rate. That turns "looks good" into "at most this far from perfect".
