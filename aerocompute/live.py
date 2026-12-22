@@ -12,7 +12,7 @@ import time
 from . import bench, records, scheduler, solver
 from .scheduler import Device, Job
 
-TOL = 1e-4      # met the matched-accuracy target at every size used here; asserted in calibrate_jobs
+TOL = 1e-6      # meets the matched-accuracy target at every size used here; checked in calibrate_jobs
 
 
 def _worker(backend, inbox, outbox):
