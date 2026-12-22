@@ -5,7 +5,7 @@
 
 ## State
 
-Phases 0 to 5 are done on the available hardware. 37 tests pass. The log verifies. Local commits only, no remote.
+Phases 0 to 5 are done on the available hardware. 47 tests pass. The log verifies. Local commits only, no remote.
 The original starter repository is the first commit.
 
 | Success criterion | Result |
@@ -17,6 +17,10 @@ The original starter repository is the first commit.
 | Schedules executed for real | Met on one laptop |
 | Measured power or energy | Unavailable: no validated instrument |
 
+Changed after the first review (22 December): five fixes (optimiser scaling, dashboard crash, newest-record order, logging of crashed
+commands, unused code), a cap check for installed hardware, scheduling on fixed hardware, and a float32 CPU against MPS benchmark.
+The scaling fix changed some modelled fleet results slightly. The study was rerun and the documents updated.
+
 ## Reproduce
 
 ```bash
@@ -26,6 +30,7 @@ The original starter repository is the first commit.
 .venv/bin/python -m aerocompute --log /tmp/review.jsonl cavity
 .venv/bin/python -m aerocompute --log /tmp/review.jsonl study
 .venv/bin/python -m aerocompute --log /tmp/review.jsonl bench      # leave the machine idle
+.venv/bin/python -m aerocompute --log /tmp/review.jsonl float32    # same
 .venv/bin/python -m aerocompute --log /tmp/review.jsonl profile
 .venv/bin/python -m aerocompute --log /tmp/review.jsonl live
 ```
@@ -44,6 +49,9 @@ Always pass `--log`, so the published log is not extended by accident.
 5. **"Local search is within 1.5% at the 90th percentile."** True for the random generator in `study.py`. Is that generator too easy?
 6. **Regulation reading.** Check F4.10.8 and the 2029 inference against the FIA PDF, linked in `docs/REGULATION_RESEARCH.md`.
 7. **Wording.** Does any document claim more than the log shows?
+
+8. **Float32 pairs.** Why does the GPU lose at 1023² but win at 511² and 2047²? It repeated in two sessions and is unexplained.
+9. **`rebalance` in `scheduler.py`.** It was tuned on seeds 1 to 4 and 11, then reported on seed 99. Is that enough?
 
 ## Known risks
 
