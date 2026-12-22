@@ -12,10 +12,11 @@ COLUMNS = ["time_utc", "git_commit", "test", "method", "backend", "dtype", "n", 
 
 
 def latest(log, kind):
-    """Newest record of each parameter set of one kind, in log order."""
+    """Newest record of each parameter set of one kind, oldest first."""
     out = {}
     for r in records.read(log):
         if r["kind"] == kind:
+            out.pop(r["params_hash"], None)      # a rerun moves to the end, so [-1] is the newest
             out[r["params_hash"]] = r
     return list(out.values())
 
@@ -33,12 +34,17 @@ def benchmark_rows(log):
 
 
 def headline(rows):
-    """Per grid size: best iterative CPU run, best GPU run, and the ratio with its uncertainty."""
+    """Per grid size: best iterative CPU run, best GPU run, and the ratio with its uncertainty.
+
+    Uses only the runs with the most repeats at that size, so a quick trial never competes with a full run.
+    """
     out = []
     ok = [r for r in rows if r["test"] == "matched" and r["status"] == "ok"]
     for n in sorted({r["n"] for r in ok}):
+        repeats = max(r["repeats"] for r in ok if r["n"] == n)
+
         def best(rule):
-            return min((r for r in ok if r["n"] == n and rule(r)), key=lambda r: r["median_s"], default=None)
+            return min((r for r in ok if r["n"] == n and r["repeats"] == repeats and rule(r)), key=lambda r: r["median_s"], default=None)
         gpu = best(lambda r: r["backend"] in ("torch-mps", "torch-cuda"))
         cpu = best(lambda r: r["backend"] in ("numpy", "torch-cpu") and r["method"] != "dst")
         row = {"n": n, "cpu": cpu, "gpu": gpu, "direct": best(lambda r: r["method"] == "dst"), "cg": best(lambda r: r["method"] == "cg")}
