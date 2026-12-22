@@ -1,4 +1,5 @@
 """Scheduling experiments. Everything here is MODELLED: hypothetical devices, no measured hardware."""
+import heapq
 import math
 import random
 import statistics
@@ -111,30 +112,37 @@ def replay(assignments, actual):
     return max(finish.values())
 
 
+def shared_queues(assignments, actual, counts):
+    """One queue per device type, in plan order. A device takes the next job when its last one really ends,
+    so no decision uses a completion that has not happened yet."""
+    free = {name: [0.0] * n for name, n in counts.items()}
+    for a, t in zip(assignments, actual):
+        heapq.heapreplace(free[a["device"]], free[a["device"]][0] + t)
+    return max(max(f) for f in free.values() if f)
+
+
 def estimate_error(log, sigmas=(0.0, 0.1, 0.3, 0.6), trials=8, cap=125_000, seed=2028):
     """Plan on estimates, run on actual times = estimate x lognormal noise (median 1).
 
-    'static' keeps the plan's queues. 'dynamic' uses the same hardware and longest-first order but
-    decides at run time: each job goes to the free device with the earliest *estimated* finish.
+    'static' keeps the plan's queue for each device. 'dynamic' keeps only the plan's split between device
+    types: devices of one type share a queue. Each job has the same noise under every policy.
     """
     devices, jobs = fleet(4.0, 0.2)
     counts, _ = scheduler.optimise_inventory(devices, jobs, cap)
     order = scheduler.arrival_order(jobs, seed)
     plan = {p: scheduler.dispatch(devices, counts, order, p)["assignments"] for p in ("lpt", "fifo")}
-    slots = [d for d in devices for _ in range(counts[d.name])]
-    longest = sorted(order, key=lambda j: -min(j.runtime_s.values()))
+    by_length = sorted(range(len(order)), key=lambda i: -min(order[i].runtime_s.values()))   # same order as the lpt plan
+    assert [order[i].name for i in by_length] == [a["job"] for a in plan["lpt"]]
     rng, rows = random.Random(seed), []
     for sigma in sigmas:
         out = {"static": [], "dynamic": [], "fifo static": []}
         for _ in range(trials):
             noise = [rng.lognormvariate(0, sigma) for _ in order]
-            for label, p in (("static", "lpt"), ("fifo static", "fifo")):
-                out[label].append(replay(plan[p], [(a["end_s"] - a["start_s"]) * z for a, z in zip(plan[p], noise)]))
-            free = [0.0] * len(slots)
-            for job, z in zip(longest, noise):
-                i = min((i for i, d in enumerate(slots) if scheduler.eligible(job, d)), key=lambda i: free[i] + job.runtime_s[slots[i].name])
-                free[i] += job.runtime_s[slots[i].name] * z
-            out["dynamic"].append(max(free))
+            actual = {p: [(a["end_s"] - a["start_s"]) * z for a, z in zip(plan[p], zs)]
+                      for p, zs in (("fifo", noise), ("lpt", [noise[i] for i in by_length]))}
+            out["static"].append(replay(plan["lpt"], actual["lpt"]))
+            out["fifo static"].append(replay(plan["fifo"], actual["fifo"]))
+            out["dynamic"].append(shared_queues(plan["lpt"], actual["lpt"], counts))
         rows.append({"sigma": sigma, **{k: summary(v) for k, v in out.items()}})
     records.append(log, "policy-estimate-error", {"sigmas": list(sigmas), "trials": trials, "seed": seed, "cap_w": cap}, {"rows": rows, "counts": counts})
     return rows
