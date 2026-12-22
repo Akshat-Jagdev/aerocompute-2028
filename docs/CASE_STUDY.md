@@ -17,6 +17,7 @@ much budget as a busy one, so choosing hardware becomes an engineering decision 
 * A Poisson solver with a known exact answer and a small Navier-Stokes solver (lid-driven cavity).
 * A benchmark that times CPU and GPU only when both reach the same accuracy, and records failures.
 * A scheduler that picks hardware under a rated-power budget, compared with simple rules, exact optima and a lower bound.
+* A separate check that rejects installed hardware over the cap, even if the extra devices sit idle.
 * A dashboard and a tamper-evident log of every run.
 
 ## What I measured (Apple M1 laptop)
@@ -25,6 +26,7 @@ much budget as a busy one, so choosing hardware becomes an engineering decision 
 |---|---|
 | Is the flow solver right? | Extrapolated peak velocities agree with a published spectral solution to within 0.00001 at Re = 100 |
 | Did the GPU win at equal accuracy? | **No.** Slower up to 1023², tied at 2047² (1.01 times) |
+| And in single precision only? | Mixed. At a looser shared target the GPU won slightly at 511² (1.17 times) and 2047² (1.11 times), and lost at 127², 255² and 1023². A cold start cancels the win for short runs |
 | What did help? | The algorithm: multigrid was 39 times faster than conjugate gradient on the same CPU at 255² |
 | Is single precision enough? | Not from 511² upwards, unless corrected with double-precision residuals |
 | Did the schedules run as planned? | Not when planned from jobs timed alone: they took 2.2 to 2.9 times longer. Timing jobs under load cut the error to 3 to 17% |
@@ -35,7 +37,7 @@ installing. With a tenfold speed-up, keeping 10% of the work on CPUs cut the gai
 
 ## What I learned
 
-1. Fix the accuracy first. A raw GPU speed figure would have hidden both the precision failure and the lack of a win.
+1. Fix the accuracy first. A raw GPU speed figure would have hidden both the precision failure and how small any win was.
 2. Try a better algorithm before better hardware.
 3. Time jobs under realistic load. My first schedules looked excellent on paper and were wrong by almost three times.
 4. A strong baseline protects you from yourself. My optimiser "beat" a greedy rule by more than 200 times in some cases, which only
