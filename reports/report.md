@@ -1,6 +1,6 @@
 # Generated results
 
-Log: 160 records, head 9731398db327. Rules label: FIA-2027-F1-SectionF-Iss02-2026-12-10/AppendixF2 (research label, not a compliance claim).
+Log: 223 records, head dc2e085e922b. Rules label: FIA-2027-F1-SectionF-Iss02-2026-12-10/AppendixF2 (research label, not a compliance claim).
 Independent research prototype on generic equations. Not an FIA tool, no compliance claim.
 
 ## Machine
@@ -12,13 +12,13 @@ Independent research prototype on generic equations. Not an FIA tool, no complia
   "cpu",
   "mps"
  ],
- "git_commit": "96f3a5d",
+ "git_commit": "bb5f8f0",
  "git_dirty": false,
- "load_average": 2.15771484375,
+ "load_average": 3.2421875,
  "machine": "arm64",
  "numpy": "2.5.5",
  "platform": "macOS-27.2.1-arm64-arm-64bit",
- "power": "Now drawing from 'Battery Power'",
+ "power": "Now drawing from 'AC Power'",
  "python": "3.12.14",
  "torch": "2.16.0",
  "torch_threads": 4
@@ -29,23 +29,23 @@ Independent research prototype on generic equations. Not an FIA tool, no complia
 
 | n | best iterative CPU | ms | best GPU | ms | GPU speed-up [95% CI] | direct DST on CPU, ms |
 |---|---|---|---|---|---|---|
-| 127 | mg float32 numpy | 1.44 | mg-refined float32 torch-mps | 8.78 | 0.16 [0.16, 0.17] | 0.31 |
-| 255 | mg float32 numpy | 5.27 | mg float32 torch-mps | 15.61 | 0.34 [0.32, 0.35] | 1.04 |
-| 511 | mg-refined float32 numpy | 26.99 | mg-refined float32 torch-mps | 43.51 | 0.62 [0.61, 0.63] | 4.41 |
-| 1023 | mg-refined float32 torch-cpu | 135.01 | mg-refined float32 torch-mps | 152.57 | 0.88 [0.87, 0.90] | 20.68 |
-| 2047 | mg-refined float32 torch-cpu | 633.88 | mg-refined float32 torch-mps | 629.46 | 1.01 [1.00, 1.02] | 122.78 |
+| 127 | mg float32 numpy | 1.46 | mg-refined float32 torch-mps | 8.85 | 0.17 [0.16, 0.17] | 0.30 |
+| 255 | mg float32 numpy | 5.29 | mg float32 torch-mps | 15.79 | 0.33 [0.32, 0.35] | 1.04 |
+| 511 | mg-refined float32 numpy | 27.73 | mg float32 torch-mps | 35.36 | 0.78 [0.75, 0.82] | 4.35 |
+| 1023 | mg-refined float32 torch-cpu | 135.87 | mg-refined float32 torch-mps | 156.66 | 0.87 [0.86, 0.87] | 20.73 |
+| 2047 | mg-refined float32 torch-cpu | 639.02 | mg-refined float32 torch-mps | 632.88 | 1.01 [1.00, 1.01] | 122.28 |
 
 ## Repeatability between sessions (measured)
 
-40 cases were run in two separate sessions. Newest median divided by the previous one: 38 of 40 within 5%. Largest changes:
+43 cases were run in two separate sessions. Newest median divided by the previous one: 42 of 43 within 5%. Largest changes:
 
 | n | case | ratio |
 |---|---|---|
-| 255 | dst float64 numpy | 0.95 |
-| 127 | dst float64 numpy | 0.95 |
-| 1023 | mg float64 torch-cpu | 0.95 |
-| 511 | mg-refined float32 torch-mps | 0.95 |
-| 1023 | mg-refined float32 torch-mps | 0.95 |
+| 511 | mg-refined float32 torch-mps | 0.86 |
+| 511 | mg-refined float32 numpy | 1.03 |
+| 1023 | mg float64 torch-cpu | 1.03 |
+| 1023 | mg-refined float32 torch-mps | 1.03 |
+| 127 | mg float32 torch-mps | 1.02 |
 
 ## Float32 on CPU against float32 on GPU, same error (measured)
 
@@ -53,29 +53,29 @@ Every solve ends within 0.0001 (relative L2) of the CPU float64 answer. Medians 
 
 | n | backend | V-cycles | error against float64 | warm solve, ms | first solve, ms | copies, ms |
 |---|---|---|---|---|---|---|
-| 127 | numpy | 4 | 7.22e-05 | 1.43 | 1.58 | 0.02 |
-| 127 | torch-cpu | 4 | 7.22e-05 | 2.11 | 11.25 | 0.02 |
-| 127 | torch-mps | 4 | 7.22e-05 | 9.09 | 123.71 | 0.87 |
-| 255 | numpy | 5 | 1.74e-05 | 5.21 | 5.47 | 0.03 |
-| 255 | torch-cpu | 5 | 1.74e-05 | 9.49 | 19.24 | 0.03 |
-| 255 | torch-mps | 5 | 1.74e-05 | 11.81 | 131.22 | 0.86 |
-| 511 | numpy | 5 | 2.27e-05 | 18.58 | 19.07 | 0.10 |
-| 511 | torch-cpu | 5 | 2.27e-05 | 21.25 | 31.47 | 0.11 |
-| 511 | torch-mps | 5 | 2.27e-05 | 15.88 | 142.01 | 1.06 |
-| 1023 | numpy | 5 | 4.06e-05 | 74.38 | 77.80 | 0.62 |
-| 1023 | torch-cpu | 5 | 4.06e-05 | 62.83 | 74.57 | 0.64 |
-| 1023 | torch-mps | 5 | 4.06e-05 | 70.07 | 187.47 | 3.12 |
-| 2047 | numpy | 5 | 9.85e-05 | 335.27 | 346.23 | 3.00 |
-| 2047 | torch-cpu | 5 | 9.85e-05 | 316.03 | 330.59 | 3.07 |
-| 2047 | torch-mps | 5 | 9.85e-05 | 284.96 | 410.07 | 9.65 |
+| 127 | numpy | 4 | 7.22e-05 | 1.42 | 1.56 | 0.02 |
+| 127 | torch-cpu | 4 | 7.22e-05 | 2.10 | 11.49 | 0.02 |
+| 127 | torch-mps | 4 | 7.22e-05 | 9.23 | 124.53 | 0.79 |
+| 255 | numpy | 5 | 1.74e-05 | 5.19 | 5.41 | 0.03 |
+| 255 | torch-cpu | 5 | 1.74e-05 | 9.51 | 19.41 | 0.03 |
+| 255 | torch-mps | 5 | 1.74e-05 | 11.67 | 132.67 | 0.91 |
+| 511 | numpy | 5 | 2.27e-05 | 18.57 | 18.88 | 0.11 |
+| 511 | torch-cpu | 5 | 2.27e-05 | 21.42 | 31.39 | 0.11 |
+| 511 | torch-mps | 5 | 2.27e-05 | 16.12 | 143.45 | 1.04 |
+| 1023 | numpy | 5 | 4.06e-05 | 74.15 | 77.43 | 0.63 |
+| 1023 | torch-cpu | 5 | 4.06e-05 | 63.24 | 75.45 | 0.66 |
+| 1023 | torch-mps | 5 | 4.06e-05 | 69.76 | 188.87 | 2.99 |
+| 2047 | numpy | 5 | 9.85e-05 | 335.78 | 347.99 | 3.06 |
+| 2047 | torch-cpu | 5 | 9.85e-05 | 317.33 | 331.66 | 3.08 |
+| 2047 | torch-mps | 5 | 9.85e-05 | 279.73 | 431.20 | 8.71 |
 
 | n | fastest CPU backend | GPU speed-up, warm [95% CI] | GPU speed-up, first solve [95% CI] |
 |---|---|---|---|
-| 127 | numpy | 0.16 [0.15, 0.16] | 0.01 [0.01, 0.01] |
-| 255 | numpy | 0.44 [0.39, 0.50] | 0.04 [0.04, 0.04] |
-| 511 | numpy | 1.17 [1.16, 1.18] | 0.13 [0.13, 0.14] |
-| 1023 | torch-cpu | 0.90 [0.89, 0.91] | 0.40 [0.39, 0.40] |
-| 2047 | torch-cpu | 1.11 [1.11, 1.11] | 0.81 [0.70, 0.81] |
+| 127 | numpy | 0.15 [0.15, 0.16] | 0.01 [0.01, 0.01] |
+| 255 | numpy | 0.44 [0.40, 0.49] | 0.04 [0.04, 0.04] |
+| 511 | numpy | 1.15 [1.14, 1.17] | 0.13 [0.13, 0.13] |
+| 1023 | torch-cpu | 0.91 [0.90, 0.92] | 0.40 [0.39, 0.40] |
+| 2047 | torch-cpu | 1.13 [1.13, 1.14] | 0.77 [0.69, 0.81] |
 
 ## Where one refined multigrid cycle spends its time (measured)
 
@@ -98,55 +98,55 @@ Every solve ends within 0.0001 (relative L2) of the CPU float64 answer. Medians 
 
 | n | method | dtype | backend | median ms | 95% CI ms | iterations | error / discretisation error | Mpoints/s | status |
 |---|---|---|---|---|---|---|---|---|---|
-| 127 | dst | float64 | numpy | 0.31 | 0.30 to 0.32 | 1 | 1.000 |  | ok |
-| 127 | mg | float32 | numpy | 1.44 | 1.42 to 1.48 | 4 | 1.025 |  | ok |
-| 127 | mg-refined | float32 | numpy | 1.68 | 1.66 to 1.71 | 4 | 1.024 |  | ok |
-| 127 | mg | float32 | torch-cpu | 2.14 | 2.11 to 2.17 | 4 | 1.025 |  | ok |
-| 127 | mg | float64 | numpy | 2.24 | 2.22 to 2.25 | 4 | 1.024 |  | ok |
-| 127 | mg-refined | float32 | torch-cpu | 2.34 | 2.32 to 2.45 | 4 | 1.024 |  | ok |
-| 127 | mg | float64 | torch-cpu | 2.38 | 2.35 to 2.39 | 4 | 1.024 |  | ok |
-| 127 | mg-refined | float32 | torch-mps | 8.78 | 8.47 to 8.83 | 4 | 1.024 |  | ok |
-| 127 | mg | float32 | torch-mps | 9.32 | 9.10 to 9.52 | 4 | 1.025 |  | ok |
-| 127 | cg | float64 | torch-cpu | 25.21 | 25.14 to 25.30 | 287 | 0.998 |  | ok |
-| 127 | cg | float64 | numpy | 26.90 | 26.80 to 26.97 | 287 | 0.998 |  | ok |
-| 255 | dst | float64 | numpy | 1.04 | 1.03 to 1.07 | 1 | 1.000 |  | ok |
-| 255 | mg | float32 | numpy | 5.27 | 5.24 to 5.31 | 5 | 1.026 |  | ok |
-| 255 | mg-refined | float32 | numpy | 6.26 | 6.23 to 6.28 | 5 | 1.022 |  | ok |
-| 255 | mg | float32 | torch-cpu | 9.52 | 9.43 to 9.59 | 5 | 1.026 |  | ok |
-| 255 | mg | float64 | numpy | 9.69 | 9.66 to 9.73 | 5 | 1.022 |  | ok |
-| 255 | mg-refined | float32 | torch-cpu | 10.08 | 9.96 to 10.16 | 5 | 1.022 |  | ok |
-| 255 | mg | float64 | torch-cpu | 10.83 | 10.67 to 10.87 | 5 | 1.022 |  | ok |
-| 255 | mg | float32 | torch-mps | 15.61 | 15.12 to 16.42 | 5 | 1.026 |  | ok |
-| 255 | mg-refined | float32 | torch-mps | 17.09 | 16.82 to 17.23 | 5 | 1.022 |  | ok |
-| 255 | cg | float64 | numpy | 205.49 | 204.89 to 206.31 | 623 | 1.000 |  | ok |
-| 255 | cg | float64 | torch-cpu | 272.69 | 272.51 to 273.45 | 623 | 1.000 |  | ok |
-| 511 | dst | float64 | numpy | 4.41 | 4.37 to 4.88 | 1 | 1.000 |  | ok |
-| 511 | mg-refined | float32 | numpy | 26.99 | 26.85 to 27.10 | 6 | 1.015 |  | ok |
-| 511 | mg-refined | float32 | torch-cpu | 30.92 | 30.69 to 31.02 | 6 | 1.015 |  | ok |
-| 511 | mg | float64 | torch-cpu | 31.87 | 31.59 to 32.22 | 6 | 1.015 |  | ok |
-| 511 | mg | float64 | numpy | 43.28 | 43.15 to 43.56 | 6 | 1.015 |  | ok |
-| 511 | mg-refined | float32 | torch-mps | 43.51 | 43.01 to 43.89 | 6 | 1.015 |  | ok |
-| 511 | mg | float32 | numpy |  |  |  | 1.061 |  | FAILED: no reachable tolerance meets the accuracy target; closest stopping point 1.06 x discretisation error |
-| 511 | mg | float32 | torch-cpu |  |  |  | 1.061 |  | FAILED: no reachable tolerance meets the accuracy target; closest stopping point 1.06 x discretisation error |
-| 511 | mg | float32 | torch-mps |  |  |  | 1.061 |  | FAILED: no reachable tolerance meets the accuracy target; closest stopping point 1.06 x discretisation error |
-| 1023 | dst | float64 | numpy | 20.68 | 20.62 to 20.81 | 1 | 1.000 |  | ok |
-| 1023 | mg-refined | float32 | torch-cpu | 135.01 | 133.97 to 135.83 | 8 | 1.000 |  | ok |
-| 1023 | mg-refined | float32 | numpy | 151.36 | 149.86 to 152.08 | 8 | 1.000 |  | ok |
-| 1023 | mg-refined | float32 | torch-mps | 152.57 | 150.65 to 154.29 | 8 | 1.000 |  | ok |
-| 1023 | mg | float64 | torch-cpu | 198.22 | 195.58 to 202.22 | 8 | 1.000 |  | ok |
-| 1023 | mg | float64 | numpy | 239.18 | 237.43 to 242.59 | 8 | 1.000 |  | ok |
-| 1023 | mg | float32 | numpy |  |  |  | 4.175 |  | FAILED: no reachable tolerance meets the accuracy target; closest stopping point 4.17 x discretisation error |
-| 1023 | mg | float32 | torch-cpu |  |  |  | 4.175 |  | FAILED: no reachable tolerance meets the accuracy target; closest stopping point 4.17 x discretisation error |
-| 1023 | mg | float32 | torch-mps |  |  |  | 4.175 |  | FAILED: no reachable tolerance meets the accuracy target; closest stopping point 4.17 x discretisation error |
-| 2047 | dst | float64 | numpy | 122.78 | 122.62 to 123.38 | 1 | 1.000 |  | ok |
-| 2047 | mg-refined | float32 | torch-mps | 629.46 | 619.08 to 635.61 | 8 | 1.005 |  | ok |
-| 2047 | mg-refined | float32 | torch-cpu | 633.88 | 633.22 to 640.09 | 8 | 1.005 |  | ok |
-| 2047 | mg-refined | float32 | numpy | 671.93 | 670.00 to 673.40 | 8 | 1.005 |  | ok |
-| 2047 | mg | float64 | torch-cpu | 891.73 | 887.08 to 898.71 | 8 | 1.005 |  | ok |
-| 2047 | mg | float64 | numpy | 1075.13 | 1069.74 to 1083.38 | 8 | 1.005 |  | ok |
-| 2047 | mg | float32 | numpy |  |  |  | 20.730 |  | FAILED: no reachable tolerance meets the accuracy target; closest stopping point 20.73 x discretisation error |
-| 2047 | mg | float32 | torch-cpu |  |  |  | 20.730 |  | FAILED: no reachable tolerance meets the accuracy target; closest stopping point 20.73 x discretisation error |
-| 2047 | mg | float32 | torch-mps |  |  |  | 20.730 |  | FAILED: no reachable tolerance meets the accuracy target; closest stopping point 20.73 x discretisation error |
+| 127 | dst | float64 | numpy | 0.30 | 0.29 to 0.32 | 1 | 1.000 |  | ok |
+| 127 | mg | float32 | numpy | 1.46 | 1.44 to 1.48 | 4 | 1.025 |  | ok |
+| 127 | mg-refined | float32 | numpy | 1.67 | 1.65 to 1.69 | 4 | 1.024 |  | ok |
+| 127 | mg | float32 | torch-cpu | 2.15 | 2.12 to 2.17 | 4 | 1.025 |  | ok |
+| 127 | mg | float64 | numpy | 2.23 | 2.21 to 2.25 | 4 | 1.024 |  | ok |
+| 127 | mg-refined | float32 | torch-cpu | 2.35 | 2.33 to 2.36 | 4 | 1.024 |  | ok |
+| 127 | mg | float64 | torch-cpu | 2.37 | 2.35 to 2.39 | 4 | 1.024 |  | ok |
+| 127 | mg-refined | float32 | torch-mps | 8.85 | 8.53 to 8.99 | 4 | 1.024 |  | ok |
+| 127 | mg | float32 | torch-mps | 9.49 | 9.32 to 9.64 | 4 | 1.025 |  | ok |
+| 127 | cg | float64 | torch-cpu | 25.21 | 25.18 to 25.33 | 287 | 0.998 |  | ok |
+| 127 | cg | float64 | numpy | 26.82 | 26.68 to 26.95 | 287 | 0.998 |  | ok |
+| 255 | dst | float64 | numpy | 1.04 | 1.01 to 1.05 | 1 | 1.000 |  | ok |
+| 255 | mg | float32 | numpy | 5.29 | 5.19 to 5.33 | 5 | 1.026 |  | ok |
+| 255 | mg-refined | float32 | numpy | 6.27 | 6.19 to 6.29 | 5 | 1.022 |  | ok |
+| 255 | mg | float32 | torch-cpu | 9.53 | 9.39 to 9.67 | 5 | 1.026 |  | ok |
+| 255 | mg | float64 | numpy | 9.69 | 9.61 to 9.74 | 5 | 1.022 |  | ok |
+| 255 | mg-refined | float32 | torch-cpu | 10.14 | 9.90 to 10.23 | 5 | 1.022 |  | ok |
+| 255 | mg | float64 | torch-cpu | 10.87 | 10.69 to 11.02 | 5 | 1.022 |  | ok |
+| 255 | mg | float32 | torch-mps | 15.79 | 15.11 to 16.37 | 5 | 1.026 |  | ok |
+| 255 | mg-refined | float32 | torch-mps | 17.20 | 17.04 to 17.59 | 5 | 1.022 |  | ok |
+| 255 | cg | float64 | numpy | 205.71 | 205.40 to 206.07 | 623 | 1.000 |  | ok |
+| 255 | cg | float64 | torch-cpu | 273.11 | 272.11 to 273.26 | 623 | 1.000 |  | ok |
+| 511 | dst | float64 | numpy | 4.35 | 4.29 to 4.37 | 1 | 1.000 |  | ok |
+| 511 | mg-refined | float32 | numpy | 27.73 | 27.32 to 28.52 | 6 | 1.015 |  | ok |
+| 511 | mg-refined | float32 | torch-cpu | 31.12 | 30.90 to 31.27 | 6 | 1.015 |  | ok |
+| 511 | mg | float64 | torch-cpu | 32.92 | 32.75 to 33.23 | 6 | 1.015 |  | ok |
+| 511 | mg | float32 | numpy | 33.27 | 32.99 to 33.66 | 9 | 1.029 |  | ok |
+| 511 | mg | float32 | torch-mps | 35.36 | 34.64 to 36.44 | 9 | 1.029 |  | ok |
+| 511 | mg-refined | float32 | torch-mps | 37.09 | 29.08 to 43.96 | 6 | 1.015 |  | ok |
+| 511 | mg | float32 | torch-cpu | 37.57 | 37.22 to 37.72 | 9 | 1.029 |  | ok |
+| 511 | mg | float64 | numpy | 43.67 | 43.44 to 44.42 | 6 | 1.015 |  | ok |
+| 1023 | dst | float64 | numpy | 20.73 | 20.67 to 20.82 | 1 | 1.000 |  | ok |
+| 1023 | mg-refined | float32 | torch-cpu | 135.87 | 135.50 to 136.48 | 8 | 1.000 |  | ok |
+| 1023 | mg-refined | float32 | numpy | 152.34 | 151.66 to 154.03 | 8 | 1.000 |  | ok |
+| 1023 | mg-refined | float32 | torch-mps | 156.66 | 156.07 to 158.60 | 8 | 1.000 |  | ok |
+| 1023 | mg | float64 | torch-cpu | 203.75 | 203.04 to 204.39 | 8 | 1.000 |  | ok |
+| 1023 | mg | float64 | numpy | 239.67 | 239.01 to 240.18 | 8 | 1.000 |  | ok |
+| 1023 | mg | float32 | numpy |  |  |  | 4.175 |  | FAILED: no reachable tolerance, or cycle count up to 20, meets the accuracy target; closest stopping point 4.17 x discretisation error |
+| 1023 | mg | float32 | torch-cpu |  |  |  | 4.175 |  | FAILED: no reachable tolerance, or cycle count up to 20, meets the accuracy target; closest stopping point 4.17 x discretisation error |
+| 1023 | mg | float32 | torch-mps |  |  |  | 4.175 |  | FAILED: no reachable tolerance, or cycle count up to 20, meets the accuracy target; closest stopping point 4.17 x discretisation error |
+| 2047 | dst | float64 | numpy | 122.28 | 121.85 to 122.89 | 1 | 1.000 |  | ok |
+| 2047 | mg-refined | float32 | torch-mps | 632.88 | 631.24 to 636.39 | 8 | 1.005 |  | ok |
+| 2047 | mg-refined | float32 | torch-cpu | 639.02 | 637.67 to 641.38 | 8 | 1.005 |  | ok |
+| 2047 | mg-refined | float32 | numpy | 679.44 | 677.25 to 681.68 | 8 | 1.005 |  | ok |
+| 2047 | mg | float64 | torch-cpu | 897.01 | 895.73 to 899.58 | 8 | 1.005 |  | ok |
+| 2047 | mg | float64 | numpy | 1075.51 | 1072.96 to 1078.81 | 8 | 1.005 |  | ok |
+| 2047 | mg | float32 | numpy |  |  |  | 20.730 |  | FAILED: no reachable tolerance, or cycle count up to 20, meets the accuracy target; closest stopping point 20.73 x discretisation error |
+| 2047 | mg | float32 | torch-cpu |  |  |  | 20.730 |  | FAILED: no reachable tolerance, or cycle count up to 20, meets the accuracy target; closest stopping point 20.73 x discretisation error |
+| 2047 | mg | float32 | torch-mps |  |  |  | 20.730 |  | FAILED: no reachable tolerance, or cycle count up to 20, meets the accuracy target; closest stopping point 20.73 x discretisation error |
 
 ## Raw stencil kernel, float32 (measured; not a time to solution)
 
@@ -256,7 +256,7 @@ On 100 small random cases with the hardware fixed, gap to the proven optimum:
 
 ## Hypothetical 125 kW fleet (modelled, invented devices)
 
-| accelerator speed-up | CPU-locked work | gain vs best CPU-only | accelerator share of TDP | gap to bound |
+| accelerator speed-up | CPU-locked work | gain vs rate-optimised CPU-only | accelerator share of TDP | gap to bound |
 |---|---|---|---|---|
 | 1.0 | 0% | 1.00x | 0% | 6.9% |
 | 1.0 | 10% | 1.00x | 0% | 6.9% |
@@ -292,7 +292,7 @@ On 100 small random cases with the hardware fixed, gap to the proven optimum:
 | noise sigma | static plan, s | dynamic dispatch, s | FIFO plan, s |
 |---|---|---|---|
 | 0.0 | 4,800 | 4,800 | 6,600 |
-| 0.1 | 5,167 | 4,515 | 7,157 |
-| 0.3 | 6,466 | 5,327 | 9,084 |
-| 0.6 | 14,251 | 11,976 | 15,792 |
+| 0.1 | 5,258 | 4,825 | 7,157 |
+| 0.3 | 6,937 | 5,635 | 9,084 |
+| 0.6 | 14,020 | 11,171 | 15,792 |
 
