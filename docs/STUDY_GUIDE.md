@@ -1,0 +1,119 @@
+# Study guide: defend every claim yourself
+
+Work through one section a day. You own a section when you can answer its questions aloud without notes.
+Do the exercises: they are what turns "the AI wrote it" into "I understand it".
+
+## 1. The equation (solver.py)
+
+We solve the **Poisson equation**, −∇²u = f, on a square with known edge values. Incompressible flow solvers need
+one like it, for pressure or for the stream function, at every time step, and it often dominates their run time.
+
+**Finite differences.** Replace the second derivative by neighbours: 4u(i,j) − up − down − left − right = h²f.
+A Taylor expansion shows the error shrinks as h². Halve the spacing and the error drops by four.
+
+**Manufactured solution.** Choose the answer first (`sin(3πx)·sin(2πy) + xy`), work out the f that produces it, then
+check that the solver returns it. If the measured order is near 2, the discretisation is coded correctly.
+
+**Two different errors.**
+* *Discretisation error*: the grid is too coarse. More iterations never fix it.
+* *Algebraic error*: the solver stopped early. The residual tracks it.
+
+* Q: Your residual is 1e-10. Is the answer right to ten digits? *(No. The grid error remains. A test shows this.)*
+* Q: Why stop at 1.05 times the grid's best error? *(Going further costs time without a better answer.)*
+* Exercise: change the 13 in `problem()` to 12, run `python -m aerocompute converge`, and explain what the order does.
+
+## 2. The solvers
+
+| Method | Idea | Work for N unknowns |
+|---|---|---|
+| Jacobi | Average the neighbours, repeat | about N² |
+| Conjugate gradient | Best step in a growing search space | about N^1.5 |
+| Multigrid | Fix smooth error on coarser grids, where it is cheap | about N |
+| Sine transform (DST) | The equation is diagonal in sine waves | N log N, but only on simple boxes |
+
+**Multigrid in one minute.** Jacobi removes jagged error quickly and smooth error slowly. Smooth error looks jagged on a
+coarser grid. So: smooth, move the residual to a coarser grid, solve there the same way, bring the correction back, smooth
+again. That is a V-cycle. Here each cycle cuts the residual about sixfold *whatever the grid size*. That is the property
+to remember.
+
+* Q: Why damp Jacobi with 0.8? *(Undamped Jacobi barely reduces the most jagged error.)*
+* Q: Why multiply by 4 when moving to the coarse grid? *(The stencil is scaled by h², and h doubles.)*
+* Q: The DST wins. Why bother with multigrid? *(DST needs a box and constant coefficients. Real flow problems have neither.)*
+* Exercise: set `OMEGA = 1.0` and look at the number of cycles.
+
+## 3. Precision
+
+Float32 carries about 7 digits, float64 about 16. The Apple GPU has no float64. As the grid grows, rounding error is
+amplified, so float32 alone stops reaching the accuracy the grid could give.
+
+**Iterative refinement**: compute the residual in float64 on the CPU, solve for the *correction* in float32 on the GPU,
+add it in float64, repeat. The correction only needs a few right digits, because the next round fixes the rest.
+
+* Q: Why scale the residual before converting it? *(To keep the float32 problem near size one.)*
+* Q: What does it cost? *(One round trip between CPU and GPU per cycle.)*
+
+## 4. The flow solver (cavity.py)
+
+A square box of fluid whose lid slides sideways. The incompressible **Navier-Stokes equations** describe it, and the
+**Reynolds number** (speed × size / viscosity) sets the flow. Taking the curl removes pressure and leaves two unknowns:
+
+* vorticity ω, how fast the fluid spins, which is carried along and spreads out
+* stream function ψ, with −∇²ψ = ω, which gives the velocity and keeps the flow divergence-free automatically
+
+Each step: solve for ψ, set wall vorticity from the no-slip condition (Thom's formula), advance ω in time.
+
+**Stability.** An explicit step must be small: below about h²·Re/4. Doubling the grid needs four times the steps.
+
+**Three-grid check.** From grids of 32, 64 and 128 cells, compute the observed order, extrapolate to zero spacing
+(Richardson) and give an error band (GCI). The extrapolated values are compared with a published spectral solution.
+
+* Q: Is this CFD? *(Yes: small, two-dimensional, laminar and steady. It is far from a car: no turbulence model, no real geometry, no 3D.)*
+* Q: Why do you disagree with Ghia's famous table at Re = 100? *(My result converges to the later spectral values, not to the 1982 number.)*
+* Exercise: double the time-step factor 0.8 in `solve()` and watch what happens. Explain it.
+
+## 5. GPU computing
+
+* A GPU has many simple cores. It wins when there is a lot of identical work, and each launch has a fixed cost.
+* Multigrid's coarse grids are tiny, so a GPU spends time launching work rather than doing it.
+* GPU calls return *before* the work is done. Timing without waiting (synchronising) measures nothing.
+* The first call is slower because kernels are compiled. It is recorded separately.
+* Medians and intervals are used because run times are skewed. The order of runs is shuffled so that heat or background
+  load hits every method alike.
+
+* Q: Why not report the raw stencil speed? *(It ignores accuracy, convergence and transfers. It is logged, but labelled as a kernel rate.)*
+* Q: How would CUDA differ? *(It has float64 and separate memory. The code path exists but is **untested**.)*
+
+## 6. Memory contention
+
+One core working alone gets all the memory bandwidth. Four cores share it. If the data fits in cache, they do not notice.
+If not, each slows down. That is why plans built from one-at-a-time timings were badly wrong.
+
+* Q: How do you know it is memory and not slower cores? *(Small in-cache jobs on the same four workers barely slowed down. It is strong evidence, not proof: no hardware counters were read.)*
+
+## 7. The scheduler (scheduler.py)
+
+**Budget:** Σ TDP(CPU) + Y · Σ TDP(other) ≤ X, counted over installed hardware.
+**Objective:** finish a fixed batch as early as possible.
+
+1. *Inventory*: a mixed-integer linear program (MILP) picks whole numbers of devices to maximise the steady rate of work.
+2. *Local search*: tries small swaps on the real batch, because a steady rate is a loose model for few jobs.
+3. *Dispatch*: longest job first, each to the device that would finish it earliest.
+
+**Lower bound.** Any schedule finishing in time T achieves rate 1/T. The MILP gives the best possible rate, so no
+schedule can beat 1/rate. That turns "looks good" into "at most this far from perfect".
+**Exact baseline.** For small cases one MILP finds the true optimum. Brute force confirms it in the tests.
+
+* Q: When is a GPU worth nominating? *(Only if its speed-up exceeds its TDP ratio to the CPU, and enough of the work can use it.)*
+* Q: Your optimiser beats greedy by 100x in some cells. Impressive? *(No. Greedy bought one CPU for all the CPU-only work. The fair comparison is the best CPU-only fleet.)*
+* Q: Does 125 kW mean 125 kW from the wall? *(No. It is the sum of datasheet ratings.)*
+* Exercise: change `y` to 1.5 in a config file, predict the change in the mix, then run it.
+
+## 8. Words to use carefully
+
+| Say | Do not say |
+|---|---|
+| "rated TDP budget" | "power consumption", "energy saving" |
+| "modelled, on invented hardware" | "would save a team X" |
+| "built with heavy AI assistance; I can explain and change it" | "I wrote every line" |
+| "a small 2D laminar flow solver" | "an F1 CFD code" |
+| "CUDA path written, not tested" | "supports NVIDIA" |
