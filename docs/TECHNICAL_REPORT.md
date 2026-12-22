@@ -94,7 +94,7 @@ needed the same number of cycles and ended with the same error. Each case ran in
 | 1023² | 63.24 | 69.76 | 0.91 [0.90, 0.92] | 2.99 | 75.4, 189 |
 | 2047² | 317.33 | 279.73 | 1.13 [1.13, 1.14] | 8.71 | 332, 431 |
 
-GPU times include copies. Four sessions, two on battery and two on mains, agreed to within about 4%. **Warm-up decides short runs**: from a cold start
+GPU times include copies. Four sessions, two on battery and two on mains, agreed to within 2.3%. **Warm-up decides short runs**: from a cold start
 the GPU needs about 4 solves at 2047², and about 50 at 511², before it is ahead. The loss at 1023² repeated every time. Part of it is the baseline:
 PyTorch overtakes NumPy on the CPU at that size, and the GPU still beats NumPy there. The rest is unexplained.
 This target is loose: at 2047² it is nearly 80 times the grid's own error, so it does not replace the table above.
