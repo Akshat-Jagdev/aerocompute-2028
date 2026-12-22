@@ -82,8 +82,8 @@ benchmark.
 
 ## Audit trail
 
-Every run, including failures, is appended to `results/experiments.jsonl` with its parameters, environment, code commit and a hash
-of the previous record. `verify` detects edits, reordering and deletions in the middle. It cannot detect someone rewriting the whole
+Every run, including failures that Python can catch, is appended to `results/experiments.jsonl` with its parameters, environment, code commit and a hash
+of the previous record. A process killed by the system leaves no record. `verify` detects edits, reordering and deletions in the middle. It cannot detect someone rewriting the whole
 file, or removing the newest lines unless the last hash was noted elsewhere (`reports/manifest.json` records it).
 
 ## More
