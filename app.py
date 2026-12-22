@@ -62,10 +62,10 @@ with tabs[0]:
             lo, hi = big["gpu_speedup_ci"]
             c1.metric(f"GPU against best CPU multigrid, {big['n']}² grid", f"{big['gpu_speedup']:.2f}x", f"95% interval {lo:.2f} to {hi:.2f}", delta_color="off", delta_arrow="off")
             c2.metric("Direct CPU solver against the GPU", f"{big['gpu']['median_s'] / big['direct']['median_s']:.1f}x faster", "constant coefficients on a square only", delta_color="off", delta_arrow="off")
-        with_cg = [h for h in head if h["cg"]]
+        with_cg = [h for h in head if h["cg"] and h["cpu64"]]
         if with_cg:
             h = with_cg[-1]
-            c3.metric(f"Better algorithm on the same CPU, {h['n']}² grid", f"{h['cg']['median_s'] / h['cpu']['median_s']:.0f}x", "multigrid against conjugate gradient", delta_color="off", delta_arrow="off")
+            c3.metric(f"Better algorithm on the same CPU, {h['n']}² grid", f"{h['cg']['median_s'] / h['cpu64']['median_s']:.0f}x", "multigrid against conjugate gradient, both float64", delta_color="off", delta_arrow="off")
         points = []
         for h in head:
             for name, r in (("Multigrid, CPU", h["cpu"]), ("Conjugate gradient, CPU", h["cg"]), ("Direct sine transform, CPU", h["direct"]), ("Multigrid, GPU", h["gpu"])):
@@ -211,10 +211,10 @@ with tabs[3]:
         cells = pd.DataFrame(sens["result"]["cells"])
         cells["locked"] = cells.cpu_locked_share.map("{:.0%}".format)
         h = alt.Chart(cells).encode(x=alt.X("speedup:O", title="Accelerator speed-up over one large CPU", axis=alt.Axis(labelAngle=0)), y=alt.Y("locked:O", title="Work that must stay on CPUs", sort=["0%", "10%", "25%", "50%"], axis=alt.Axis(labelOverlap=False)))
-        show(h.mark_rect(stroke="#ffffff", strokeWidth=2).encode(color=alt.Color("gain_vs_cpu_only:Q", title="Gain over best CPU-only fleet", scale=alt.Scale(type="log", range=["#efefef", "#84b9f3", "#0e3d7e"], interpolate="rgb")),
+        show(h.mark_rect(stroke="#ffffff", strokeWidth=2).encode(color=alt.Color("gain_vs_cpu_only:Q", title="Gain over rate-optimised CPU-only fleet", scale=alt.Scale(type="log", range=["#efefef", "#84b9f3", "#0e3d7e"], interpolate="rgb")),
              tooltip=["speedup", "locked", alt.Tooltip("gain_vs_cpu_only:Q", format=".2f"), alt.Tooltip("accelerator_tdp_share:Q", format=".0%"), alt.Tooltip("gap_to_bound:Q", format=".1%")])
              + h.mark_text(fontSize=13).encode(text=alt.Text("gain_vs_cpu_only:Q", format=".2f"), color=alt.condition("datum.gain_vs_cpu_only > 2.4", alt.value("#ffffff"), alt.value(INK))), 330)
-        st.caption(f"Invented 700 W accelerator against a 400 W CPU: it must be more than {sens['params']['break_even_speedup']:.2f}x faster just to break even on rated TDP.")
+        st.caption(f"Invented 700 W accelerator against a 400 W CPU: it must be more than {sens['params']['break_even_speedup']:.2f}x faster to break even on rated TDP in this large fleet.")
     small = last("policy-exact")
     if small:
         st.subheader("Distance from the proven best plan, small random cases")
