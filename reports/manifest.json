@@ -1,16 +1,19 @@
 {
  "log": "experiments.jsonl",
- "records": 148,
- "head_hash": "9c571c6e90648ecd86fdbd6f145b0792c900da9e89d229fc845d55622e61fece",
+ "records": 160,
+ "head_hash": "9731398db327548d87c497c88c995e30dddd8a80d30e9c0000ef5162a41fa691",
  "code_commits": [
+  "12322c0",
   "4e74e1b",
   "65b5c5d",
   "703821d",
+  "897c112",
   "8ca58a1",
+  "96f3a5d",
   "ba5f771"
  ],
  "any_run_on_modified_code": false,
- "failed_records": 18,
+ "failed_records": 19,
  "environment": {
   "platform": "macOS-27.2.1-arm64-arm-64bit",
   "machine": "arm64",
@@ -24,9 +27,9 @@
    "cpu",
    "mps"
   ],
-  "git_commit": "f3b57dc",
+  "git_commit": "96f3a5d",
   "git_dirty": false,
   "power": "Now drawing from 'Battery Power'",
-  "load_average": 1.9462890625
+  "load_average": 2.15771484375
  }
 }

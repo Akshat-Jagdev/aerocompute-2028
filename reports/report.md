@@ -1,6 +1,6 @@
 # Generated results
 
-Log: 148 records, head 9c571c6e9064. Rules label: FIA-2027-F1-SectionF-Iss02-2026-12-10/AppendixF2 (research label, not a compliance claim).
+Log: 160 records, head 9731398db327. Rules label: FIA-2027-F1-SectionF-Iss02-2026-12-10/AppendixF2 (research label, not a compliance claim).
 Independent research prototype on generic equations. Not an FIA tool, no compliance claim.
 
 ## Machine
@@ -12,9 +12,9 @@ Independent research prototype on generic equations. Not an FIA tool, no complia
   "cpu",
   "mps"
  ],
- "git_commit": "8ca58a1",
+ "git_commit": "96f3a5d",
  "git_dirty": false,
- "load_average": 2.59033203125,
+ "load_average": 2.15771484375,
  "machine": "arm64",
  "numpy": "2.5.5",
  "platform": "macOS-27.2.1-arm64-arm-64bit",
@@ -46,6 +46,36 @@ Independent research prototype on generic equations. Not an FIA tool, no complia
 | 1023 | mg float64 torch-cpu | 0.95 |
 | 511 | mg-refined float32 torch-mps | 0.95 |
 | 1023 | mg-refined float32 torch-mps | 0.95 |
+
+## Float32 on CPU against float32 on GPU, same error (measured)
+
+Every solve ends within 0.0001 (relative L2) of the CPU float64 answer. Medians over 6 new processes. Times include copies to and from the GPU. "First" is the first solve in a new process.
+
+| n | backend | V-cycles | error against float64 | warm solve, ms | first solve, ms | copies, ms |
+|---|---|---|---|---|---|---|
+| 127 | numpy | 4 | 7.22e-05 | 1.43 | 1.58 | 0.02 |
+| 127 | torch-cpu | 4 | 7.22e-05 | 2.11 | 11.25 | 0.02 |
+| 127 | torch-mps | 4 | 7.22e-05 | 9.09 | 123.71 | 0.87 |
+| 255 | numpy | 5 | 1.74e-05 | 5.21 | 5.47 | 0.03 |
+| 255 | torch-cpu | 5 | 1.74e-05 | 9.49 | 19.24 | 0.03 |
+| 255 | torch-mps | 5 | 1.74e-05 | 11.81 | 131.22 | 0.86 |
+| 511 | numpy | 5 | 2.27e-05 | 18.58 | 19.07 | 0.10 |
+| 511 | torch-cpu | 5 | 2.27e-05 | 21.25 | 31.47 | 0.11 |
+| 511 | torch-mps | 5 | 2.27e-05 | 15.88 | 142.01 | 1.06 |
+| 1023 | numpy | 5 | 4.06e-05 | 74.38 | 77.80 | 0.62 |
+| 1023 | torch-cpu | 5 | 4.06e-05 | 62.83 | 74.57 | 0.64 |
+| 1023 | torch-mps | 5 | 4.06e-05 | 70.07 | 187.47 | 3.12 |
+| 2047 | numpy | 5 | 9.85e-05 | 335.27 | 346.23 | 3.00 |
+| 2047 | torch-cpu | 5 | 9.85e-05 | 316.03 | 330.59 | 3.07 |
+| 2047 | torch-mps | 5 | 9.85e-05 | 284.96 | 410.07 | 9.65 |
+
+| n | fastest CPU backend | GPU speed-up, warm [95% CI] | GPU speed-up, first solve [95% CI] |
+|---|---|---|---|
+| 127 | numpy | 0.16 [0.15, 0.16] | 0.01 [0.01, 0.01] |
+| 255 | numpy | 0.44 [0.39, 0.50] | 0.04 [0.04, 0.04] |
+| 511 | numpy | 1.17 [1.16, 1.18] | 0.13 [0.13, 0.14] |
+| 1023 | torch-cpu | 0.90 [0.89, 0.91] | 0.40 [0.39, 0.40] |
+| 2047 | torch-cpu | 1.11 [1.11, 1.11] | 0.81 [0.70, 0.81] |
 
 ## Where one refined multigrid cycle spends its time (measured)
 
@@ -194,6 +224,24 @@ Independent research prototype on generic equations. Not an FIA tool, no complia
 
 Second table: time per job relative to one CPU worker.
 
+## Scheduling on fixed installed hardware (modelled, invented devices)
+
+The installed hardware is checked against the cap first, idle devices included. FIFO and greedy: median over random arrival orders.
+
+| scenario | installed | rated kW | optimised, s | gap to bound | FIFO, s | FIFO / optimised | greedy / optimised |
+|---|---|---|---|---|---|---|---|
+| demo_400w.json | 1 demo-cpu-a, 3 demo-cpu-b | 0.375 | 620 | 0.4% | 760 | 1.23 | 1.13 |
+| illustrative_125kw.json | 50 hypo-acc, 225 hypo-cpu-96c | 125 | 3,600 | 0.0% | 5,400 | 1.50 | 1.25 |
+| illustrative_125kw.json | 64 hypo-acc, 200 hypo-cpu-96c | 124.8 | 3,600 | 0.0% | 5,400 | 1.50 | 1.25 |
+
+On 100 small random cases with the hardware fixed, gap to the proven optimum:
+
+| scheduling | median | p90 | worst |
+|---|---|---|---|
+| fifo | 50.0% | 208.8% | 556.6% |
+| greedy | 0.0% | 11.8% | 58.1% |
+| optimised | 0.0% | 0.0% | 2.9% |
+
 ## Gap to the proven optimum, small random cases (modelled)
 
 | policy | median | p90 | worst | infeasible |
@@ -210,33 +258,33 @@ Second table: time per job relative to one CPU worker.
 
 | accelerator speed-up | CPU-locked work | gain vs best CPU-only | accelerator share of TDP | gap to bound |
 |---|---|---|---|---|
-| 1.0 | 0% | 1.00x | 0% | 6.6% |
-| 1.0 | 10% | 1.00x | 0% | 6.6% |
-| 1.0 | 25% | 1.00x | 0% | 6.6% |
-| 1.0 | 50% | 1.00x | 0% | 6.6% |
-| 1.5 | 0% | 1.00x | 0% | 6.6% |
-| 1.5 | 10% | 1.00x | 0% | 6.6% |
-| 1.5 | 25% | 1.00x | 0% | 6.6% |
-| 1.5 | 50% | 1.00x | 0% | 6.6% |
-| 1.75 | 0% | 1.03x | 100% | 3.4% |
-| 1.75 | 10% | 1.00x | 0% | 6.7% |
-| 1.75 | 25% | 1.00x | 0% | 6.7% |
-| 1.75 | 50% | 1.00x | 0% | 6.7% |
+| 1.0 | 0% | 1.00x | 0% | 6.9% |
+| 1.0 | 10% | 1.00x | 0% | 6.9% |
+| 1.0 | 25% | 1.00x | 0% | 6.9% |
+| 1.0 | 50% | 1.00x | 0% | 6.9% |
+| 1.5 | 0% | 1.00x | 0% | 6.9% |
+| 1.5 | 10% | 1.00x | 0% | 6.9% |
+| 1.5 | 25% | 1.00x | 0% | 6.9% |
+| 1.5 | 50% | 1.00x | 0% | 6.9% |
+| 1.75 | 0% | 1.00x | 1% | 6.9% |
+| 1.75 | 10% | 1.00x | 1% | 6.9% |
+| 1.75 | 25% | 1.00x | 1% | 6.9% |
+| 1.75 | 50% | 1.00x | 1% | 6.9% |
 | 2.0 | 0% | 1.18x | 100% | 3.3% |
-| 2.0 | 10% | 1.08x | 88% | 10.5% |
-| 2.0 | 25% | 1.00x | 72% | 17.7% |
+| 2.0 | 10% | 1.08x | 88% | 11.2% |
+| 2.0 | 25% | 1.00x | 72% | 17.9% |
 | 2.0 | 50% | 1.00x | 46% | 13.9% |
 | 3.0 | 0% | 1.77x | 100% | 3.2% |
 | 3.0 | 10% | 1.62x | 84% | 5.3% |
-| 3.0 | 25% | 1.44x | 63% | 7.3% |
+| 3.0 | 25% | 1.44x | 63% | 7.4% |
 | 3.0 | 50% | 1.30x | 37% | 3.7% |
 | 5.0 | 0% | 2.95x | 100% | 3.2% |
-| 5.0 | 10% | 2.17x | 76% | 18.5% |
+| 5.0 | 10% | 2.17x | 76% | 18.6% |
 | 5.0 | 25% | 1.86x | 51% | 12.0% |
 | 5.0 | 50% | 1.44x | 26% | 9.4% |
 | 10.0 | 0% | 5.91x | 100% | 3.1% |
 | 10.0 | 10% | 3.25x | 61% | 0.0% |
-| 10.0 | 25% | 2.60x | 34% | 7.3% |
+| 10.0 | 25% | 2.60x | 35% | 7.4% |
 | 10.0 | 50% | 1.62x | 15% | 11.6% |
 
 ## Wrong runtime estimates (modelled)
@@ -244,7 +292,7 @@ Second table: time per job relative to one CPU worker.
 | noise sigma | static plan, s | dynamic dispatch, s | FIFO plan, s |
 |---|---|---|---|
 | 0.0 | 4,800 | 4,800 | 6,600 |
-| 0.1 | 5,167 | 4,515 | 7,140 |
-| 0.3 | 6,714 | 5,364 | 9,111 |
-| 0.6 | 13,425 | 11,991 | 15,760 |
+| 0.1 | 5,167 | 4,515 | 7,157 |
+| 0.3 | 6,466 | 5,327 | 9,084 |
+| 0.6 | 14,251 | 11,976 | 15,792 |
 
