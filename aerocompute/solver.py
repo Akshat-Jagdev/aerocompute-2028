@@ -5,6 +5,9 @@ eigenvector of the Jacobi iteration on the whole problem). Generic maths; no car
 
 One implementation runs on NumPy and on PyTorch (cpu / mps / cuda): the stencil is the same
 slicing expression for both, so backends differ only in the array library and the device.
+
+Solvers, weakest to strongest: Jacobi (kernel benchmark only), CG, geometric multigrid, multigrid
+with float64 refinement, and two direct solvers (DST, and dense "fast diagonalisation").
 """
 import math
 
@@ -38,6 +41,11 @@ class Backend:
 
     def numpy(self, a):
         return a if self.torch is None else a.detach().cpu().numpy()
+
+    def zeros(self, shape):
+        if self.torch is None:
+            return np.zeros(shape, dtype=self.dtype)
+        return self.torch.zeros(shape, dtype=getattr(self.torch, self.dtype), device=self.device)
 
     def clone(self, a):
         return a.copy() if self.torch is None else a.clone()
@@ -118,6 +126,120 @@ def cg(backend, u0, b, tol=1e-10, max_iter=100_000):
         p[1:-1, 1:-1] = r + (rs_new / rs) * p[1:-1, 1:-1]
         rs = rs_new
     return backend.numpy(u), max_iter, False, history
+
+
+def eigenvalues(n):
+    """1D eigenvalues of the h^2-scaled second difference; the 2D ones are sums lam_i + lam_j."""
+    return 2 - 2 * np.cos(np.arange(1, n + 1) * math.pi / (n + 1))
+
+
+def dst_direct(u0, b):
+    """Discrete solution to roundoff by fast sine transform, O(n^2 log n), CPU float64.
+
+    The strongest baseline here, but it only works for constant coefficients on a rectangle.
+    """
+    from scipy.fft import dstn, idstn
+    lam = eigenvalues(u0.shape[0] - 2)
+    u = u0.copy()
+    u[1:-1, 1:-1] += idstn(dstn(residual(u0, b), type=1) / (lam[:, None] + lam[None, :]), type=1)
+    return u
+
+
+def dense_direct(be, n):
+    """Returns solve(rhs) for A x = rhs using four dense n x n products, O(n^3), any backend."""
+    k = np.arange(1, n + 1)
+    S = be.array(math.sqrt(2 / (n + 1)) * np.sin(np.outer(k, k) * math.pi / (n + 1)))
+    lam = eigenvalues(n)
+    inverse = be.array(1 / (lam[:, None] + lam[None, :]))
+    return lambda rhs: S @ ((S @ rhs @ S) * inverse) @ S
+
+
+class Multigrid:
+    """Geometric V(2,2) cycle: damped Jacobi, full weighting, bilinear prolongation, direct coarse solve.
+
+    n must be 2^k - 1 so that every coarse grid is nested in the finer one.
+    """
+    OMEGA = 0.8
+
+    def __init__(self, be, n, coarsest=31, sweeps=2):
+        if n < 3 or (n + 1) & n:
+            raise ValueError("multigrid needs n = 2^k - 1")
+        self.be, self.sweeps, self.coarsest = be, sweeps, min(n, coarsest)
+        self.coarse_solve = dense_direct(be, self.coarsest)
+
+    def smooth(self, u, b):
+        for _ in range(self.sweeps):
+            u[1:-1, 1:-1] += 0.25 * self.OMEGA * residual(u, b)
+
+    def cycle(self, u, b):
+        """Improve u in place for A u = b."""
+        n = u.shape[0] - 2
+        if n <= self.coarsest:
+            u[1:-1, 1:-1] += self.coarse_solve(residual(u, b))
+            return
+        self.smooth(u, b)
+        r = residual(u, b)                      # interior only, so fine node 2I sits at index 2I-1
+        nc = (n - 1) // 2
+        bc, e = self.be.zeros((nc + 2, nc + 2)), self.be.zeros((nc + 2, nc + 2))
+        rows = 0.25 * (r[:-2:2] + 2 * r[1:-1:2] + r[2::2])
+        # full weighting, then x4 because the stencil is scaled by h^2 and h doubles
+        bc[1:-1, 1:-1] = rows[:, :-2:2] + 2 * rows[:, 1:-1:2] + rows[:, 2::2]
+        self.cycle(e, bc)
+        fine = self.be.zeros((n + 2, n + 2))
+        fine[::2, ::2] = e
+        fine[1::2, ::2] = 0.5 * (e[:-1] + e[1:])
+        fine[:, 1::2] = 0.5 * (fine[:, :-2:2] + fine[:, 2::2])
+        u += fine
+        self.smooth(u, b)
+
+
+def multigrid(be, u0, b, tol=1e-10, max_iter=50):
+    """V-cycles in the backend's own precision. Same return values as cg()."""
+    if tol <= 0 or max_iter < 1:
+        raise ValueError("tol must be > 0 and max_iter >= 1")
+    mg = Multigrid(be, u0.shape[0] - 2)
+    u, b = be.array(u0), be.array(b)
+    r = residual(u, b)
+    rs0 = be.dot(r, r)
+    history = [1.0]
+    if rs0 == 0:
+        return be.numpy(u), 0, True, history
+    for k in range(1, max_iter + 1):
+        mg.cycle(u, b)
+        r = residual(u, b)
+        history.append(math.sqrt(be.dot(r, r) / rs0))
+        if history[-1] < tol:
+            return be.numpy(u), k, True, history
+    return be.numpy(u), max_iter, False, history
+
+
+def multigrid_refined(be, u0, b, tol=1e-10, max_iter=50):
+    """Mixed precision: float64 residual on the host, one float32 V-cycle per correction on `be`.
+
+    The solution and residual live in float64, so the answer is not limited by float32 even on a
+    device that has no float64 (Apple MPS). The price is one round trip over the host per cycle.
+    """
+    if be.dtype != "float32":
+        raise ValueError("refinement is for a float32 inner backend")
+    if tol <= 0 or max_iter < 1:
+        raise ValueError("tol must be > 0 and max_iter >= 1")
+    mg = Multigrid(be, u0.shape[0] - 2)
+    u, r = u0.astype(np.float64), np.zeros_like(u0, dtype=np.float64)
+    r[1:-1, 1:-1] = residual(u, b)
+    norm0 = float(np.linalg.norm(r))
+    history = [1.0]
+    if norm0 == 0:
+        return u, 0, True, history
+    for k in range(1, max_iter + 1):
+        scale = float(np.abs(r).max())          # keeps the float32 correction problem at order one
+        e = be.zeros(u0.shape)
+        mg.cycle(e, be.array(r / scale))
+        u += scale * be.numpy(e).astype(np.float64)
+        r[1:-1, 1:-1] = residual(u, b)
+        history.append(float(np.linalg.norm(r)) / norm0)
+        if history[-1] < tol:
+            return u, k, True, history
+    return u, max_iter, False, history
 
 
 def l2_error(u, exact):
