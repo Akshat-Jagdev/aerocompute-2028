@@ -8,7 +8,8 @@ From 2028 the F1 rules cap the rated thermal design power (TDP) of installed CFD
 ([sources](REGULATION_RESEARCH.md)). I asked how to spend a budget like that without giving up accuracy.
 
 1. **The GPU did not win on this machine.** At equal accuracy the M1 GPU was slower than the best CPU multigrid on grids up to
-   1023², and tied at 2047² (1.01 times, 95% interval 1.00 to 1.02).
+   1023², and tied at 2047² (1.01 times, 95% interval 1.00 to 1.02). At a looser target that float32 can reach alone, it won
+   slightly on two grids (1.17 times at 511², 1.11 at 2047²) and lost on the other three.
 2. **The algorithm mattered far more than the processor.** On the same CPU at 255², multigrid was 39 times faster than plain
    conjugate gradient. A direct sine-transform solver on the CPU beat the GPU's multigrid 5.1 times at 2047².
 3. **Single precision alone was not accurate enough** from 511² upwards. Correcting it with double-precision residuals fixed that.
@@ -36,7 +37,8 @@ solver. CPU multigrid was run with both NumPy and PyTorch (four threads), and th
 
 **Scheduling.** Two separate decisions. *Inventory* chooses which processors to install under Σ TDP(CPU) + Y · Σ TDP(other) ≤ X.
 *Dispatch* places jobs on them. A mixed-integer program picks the inventory, a local search refines it, and longest-job-first
-dispatch places the work. Baselines: CPU-only, first-in-first-out, greedy by speed per watt, the exact optimum on small cases, and
+dispatch places the work. When the hardware is already installed, a separate step first checks its total rating against the cap,
+with idle devices counted, and then only schedules jobs. Baselines: CPU-only, first-in-first-out, greedy by speed per watt, the exact optimum on small cases, and
 a lower bound that no schedule can beat.
 
 ## 2. Is the numerics right?
@@ -76,6 +78,22 @@ The 511² failure is marginal, and the error wanders from cycle to cycle once th
 
 **Flow solver.** The 128-cell cavity in float32 took 2.2 s with NumPy and 5.0 s on the GPU: small grids and many steps.
 
+**Float32 on both sides.** The table above includes double-precision correction on the CPU. To compare the processors in single
+precision only, I used the CPU float64 answer as the reference and stopped every solver within 1e-4 of it (relative L2). Both sides
+needed the same number of cycles and ended with the same error. Each case ran in six new processes, one at a time, in shuffled order.
+
+| Grid | Fastest CPU float32, ms | GPU float32, ms | GPU speed-up [95%] | GPU copies, ms | First solve in a new process: CPU, GPU, ms |
+|---|---|---|---|---|---|
+| 127² | 1.43 | 9.09 | 0.16 [0.15, 0.16] | 0.87 | 1.6, 124 |
+| 255² | 5.21 | 11.81 | 0.44 [0.39, 0.50] | 0.86 | 5.5, 131 |
+| 511² | 18.58 | 15.88 | 1.17 [1.16, 1.18] | 1.06 | 19, 142 |
+| 1023² | 62.83 | 70.07 | 0.90 [0.89, 0.91] | 3.12 | 75, 187 |
+| 2047² | 316.03 | 284.96 | 1.11 [1.11, 1.11] | 9.65 | 331, 410 |
+
+GPU times include copies. A second session gave the same speed-ups to within 1%. **Warm-up decides short runs**: from a cold start
+the GPU needs about 4 solves at 2047², and about 47 at 511², before it is ahead. The loss at 1023² repeated and I cannot explain it.
+This target is loose: at 2047² it is about 75 times the grid's own error, so it does not replace the table above.
+
 The direct solver works only for constant coefficients on a simple box, so it cannot replace multigrid in general. It is included
 because leaving out the strongest baseline would flatter the GPU.
 
@@ -100,7 +118,19 @@ Small jobs fit in cache and large ones do not. This is strong evidence, not proo
 
 ## 5. Scheduling model (invented hardware)
 
-**Against the proven optimum**, 100 random small cases not used while writing the local search:
+**Fixed hardware, scheduling only.** An installed fleet of 300 CPUs and 10 accelerators is rated 127 kW and is rejected before any
+job is considered, because idle devices count. On 100 random small cases with the hardware fixed and within the cap:
+
+| Scheduling | Median gap to optimum | 90th percentile | Worst |
+|---|---|---|---|
+| FIFO, first free device | 50.0% | 208.8% | 556.6% |
+| Greedy, earliest finish | 0.0% | 11.8% | 58.1% |
+| Optimised | 0.0% | 0.0% | 2.9% |
+
+FIFO is a weak baseline because it ignores how fast each device is. Greedy is the fairer one. In the 125 kW example FIFO took 1.50
+times as long as the optimised schedule, greedy took 1.25 times, and the optimised one reached the lower bound.
+
+**Choosing hardware as well, against the proven optimum**, 100 random small cases not used while writing the local search:
 
 | Policy | Median gap | 90th percentile | Worst | Infeasible |
 |---|---|---|---|---|
@@ -123,8 +153,8 @@ nothing. The local search did not help at this scale either.
 
 I do not headline gains over greedy. Some are above 200 times, but only because greedy leaves almost no CPUs for CPU-only work.
 
-**Wrong estimates.** With large runtime errors (sigma 0.6), a fixed plan took 13,425 s, and choosing a device as each job came up
-took 11,991 s. With perfect estimates both took 4,800 s. Part of the increase is not a planning failure: this noise also makes the
+**Wrong estimates.** With large runtime errors (sigma 0.6), a fixed plan took 14,251 s, and choosing a device as each job came up
+took 11,976 s. With perfect estimates both took 4,800 s. Part of the increase is not a planning failure: this noise also makes the
 average job about 20% longer.
 
 ## 6. Limitations
