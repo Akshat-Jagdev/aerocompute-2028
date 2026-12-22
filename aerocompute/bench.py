@@ -190,6 +190,39 @@ def run_kernel(log, sizes=(255, 1023, 2047), iterations=100, repeats=7):
             print(f"kernel n={n:5d} {name:9s} {result['mlups']:7.0f} Mpoints/s  diff={result['max_abs_diff_vs_numpy']:.1e}")
 
 
+def run_profile(log, sizes=(63, 255, 1023, 2047), repeats=15):
+    """Where refined multigrid spends its time: one float32 V-cycle, one round trip, float64 work on the host."""
+    env = records.environment()
+    for n in sizes:
+        u0, b, _ = solver.problem(n)
+        r = np.zeros_like(u0)
+
+        def host():
+            r[1:-1, 1:-1] = solver.residual(u0, b)
+            np.linalg.norm(r)
+            r / np.abs(r).max()
+
+        for name in available_backends():
+            be = solver.Backend(name, "float32")
+            mg, e, rhs = solver.Multigrid(be, n), be.zeros(u0.shape), be.array(b)
+
+            def cycle():
+                mg.cycle(e, rhs)
+                be.sync()
+
+            medians = {}
+            for part, work in (("v_cycle_s", cycle), ("host_float64_s", host)):
+                times = []
+                for _ in range(repeats + 2):
+                    t = time.perf_counter()
+                    work()
+                    times.append(time.perf_counter() - t)
+                medians[part] = statistics.median(times[2:])
+            medians["round_trip_s"] = transfer_time(be, u0, repeats)
+            records.append(log, "benchmark", {"test": "profile", "backend": name, "n": n, "dtype": "float32", "repeats": repeats, "warmups": 2}, medians, env=env)
+            print(f"profile n={n:5d} {name:9s} " + "  ".join(f"{k[:-2]} {v * 1e3:.2f} ms" for k, v in medians.items()))
+
+
 def convergence_study(log, sizes=(15, 31, 63, 127, 255)):
     """Error against the manufactured solution should fall as h^2."""
     be, rows = solver.Backend(), []
