@@ -22,7 +22,7 @@ optimistic, because I had timed jobs one at a time. The lower chart suggests why
 
 **1:35, *125 kW planner*.**
 "This part is a model, with invented hardware. An accelerator rated at 700 watts must be more than 1.75 times faster than a 400 watt
-CPU just to break even. The gain drops quickly if some work has to stay on CPUs."
+CPU to break even in a large fleet. The gain drops quickly if some work has to stay on CPUs."
 
 **1:50, *Audit trail*.**
 "Every run is logged, including failures. My next step is the same test on an NVIDIA GPU."
