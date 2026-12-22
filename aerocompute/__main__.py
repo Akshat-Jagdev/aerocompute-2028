@@ -72,6 +72,7 @@ def main(argv=None):
     b.add_argument("--sizes", type=int, nargs="+", default=[127, 255, 511, 1023, 2047], help="each must be 2^k - 1")
     b.add_argument("--repeats", type=int, default=15)
     sub.add_parser("kernel", help="raw stencil rate and cavity run time per backend")
+    sub.add_parser("profile", help="where one multigrid cycle spends its time")
     li = sub.add_parser("live", help="execute real schedules on this machine's CPU cores and GPU")
     li.add_argument("--rounds", type=int, default=5)
     sub.add_parser("study", help="modelled scheduling experiments")
@@ -96,6 +97,8 @@ def main(argv=None):
     elif a.cmd == "kernel":
         bench.run_kernel(a.log)
         bench.cavity_backends(a.log)
+    elif a.cmd == "profile":
+        bench.run_profile(a.log)
     elif a.cmd == "live":
         if live.run(a.log, rounds=a.rounds) is None:
             print("no GPU on this machine; recorded as failed")
