@@ -86,6 +86,15 @@ with tabs[0]:
         st.dataframe(pd.DataFrame([{"grid": f"{r['n']}²", "solver": f"{r['method']} {r['dtype']}", "backend": r["backend"], "closest error, as a multiple of the grid's best": r["error_ratio"] and round(r["error_ratio"], 2),
                                     "target": 1.05, "reason": r["error"]} for r in failed]), hide_index=True, width="stretch")
         st.caption("Float32 on its own stops being accurate enough as the grid grows. Correcting it with a float64 residual fixes this on every device.")
+    pairs = last("float32-match")
+    if pairs and pairs["status"] == "ok":
+        st.subheader("Float32 on both: CPU against GPU at the same error")
+        by_case = {(r["n"], r["backend"]): r for r in pairs["result"]["rows"]}
+        st.dataframe(pd.DataFrame([{"grid": f"{p['n']}²", "CPU backend": p["cpu"], "CPU, ms": round(cpu["warm"]["median_s"] * 1e3, 2), "GPU, ms": round(gpu["warm"]["median_s"] * 1e3, 2),
+                                    "GPU speed-up": f"{p['warm_speedup']:.2f}x", "GPU speed-up, first solve": f"{p['first_speedup']:.2f}x", "GPU copies, ms": round(gpu["copy_s"] * 1e3, 2),
+                                    "CPU error": f"{cpu['error']:.1e}", "GPU error": f"{gpu['error']:.1e}"}
+                                   for p in pairs["result"]["pairs"] for cpu, gpu in [(by_case[p["n"], p["cpu"]], by_case[p["n"], p["gpu"]])]]), hide_index=True, width="stretch")
+        st.caption(f"Errors are relative distances from the CPU float64 answer; every run ends within {pairs['params']['target']:g}. Copies to and from the GPU are included in its times.")
     with st.expander("All benchmark rows"):
         st.dataframe(pd.DataFrame(rows).drop(columns=["times_s"]), hide_index=True, width="stretch")
 
