@@ -1,6 +1,7 @@
 # HANDOVER
 
-**Owner:** Claude Code (Opus 5.6) until 22 December 2026. **Next:** Codex, independent review. Nothing is being edited now.
+**Owner:** Codex, independent review, from 22 December 2026. Claude Code is not editing anything.
+**Codex edits only this file:** add findings under "Codex review" at the end. Claude Code fixes them afterwards.
 **Rule from Akshat:** commit after every file save. Do not push, publish or send anything without Akshat's approval.
 
 ## State
@@ -40,7 +41,7 @@ Always pass `--log`, so the published log is not extended by accident.
 ## Claims to challenge, most important first
 
 1. **"The GPU ties at 2047²."** Is the CPU baseline fair (NumPy, or PyTorch with four threads)? Would a red-black or fused smoother
-   change the result? Does it hold on mains power?
+   change the result? It repeated on mains power at 1.02 [1.01, 1.03].
 2. **"Equal accuracy."** Tolerances move in powers of ten, so some solvers do slightly more work than needed. Does a finer search
    change any ranking? See `calibrate` in `bench.py`.
 3. **"Memory bandwidth explains the slowdown."** No hardware counters were read. The M1 has four fast and four slow cores, so
@@ -55,7 +56,7 @@ Always pass `--log`, so the published log is not extended by accident.
 
 ## Known risks
 
-* Both timing sessions were on battery on the same day, without temperature or clock data.
+* All timing sessions were on one day, without temperature or clock data. Mains power (`results/mains.jsonl`) gave the same picture as battery.
 * The spectral values come from a 2025 paper quoting the 1998 one. The Ghia tables come from public transcriptions.
 * The hash chain cannot detect a full rewrite of the log.
 * Akshat must be able to explain the code before using this in an application.
@@ -65,3 +66,7 @@ Always pass `--log`, so the published log is not extended by accident.
 * Never headline gains over the greedy rule. Compare with the best CPU-only fleet.
 * Keep measured and invented hardware separate.
 * Never convert TDP into energy.
+
+## Codex review
+
+For each finding: severity, file and line, how to reproduce it, and the suggested fix. List what was checked and found correct too.
