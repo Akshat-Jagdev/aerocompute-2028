@@ -81,15 +81,16 @@ Each step: solve for ψ, set wall vorticity from the no-slip condition (Thom's f
   load hits every method alike.
 
 * Q: Why not report the raw stencil speed? *(It ignores accuracy, convergence and transfers. It is logged, but labelled as a kernel rate.)*
-* Q: The GPU is 1.11 times faster at 2047² in float32. When is that worth it? *(After about 4 solves. The first one pays for shader compilation.)*
+* Q: The GPU is 1.13 times faster at 2047² in float32. When is that worth it? *(After about 4 solves. The first one pays for shader compilation.)*
 * Q: How would CUDA differ? *(It has float64 and separate memory. The code path exists but is **untested**.)*
 
 ## 6. Memory contention
 
 One core working alone gets all the memory bandwidth. Four cores share it. If the data fits in cache, they do not notice.
-If not, each slows down. That is why plans built from one-at-a-time timings were badly wrong.
+If not, each slows down. This is the likely reason why plans built from one-at-a-time timings were badly wrong. Slower cores and heat
+were not ruled out.
 
-* Q: How do you know it is memory and not slower cores? *(Small in-cache jobs on the same four workers barely slowed down. It is strong evidence, not proof: no hardware counters were read.)*
+* Q: Is it memory or slower cores? *(Probably memory. Small in-cache jobs on the same four workers barely slowed down. It is strong evidence, not proof: no hardware counters were read.)*
 
 ## 7. The scheduler (scheduler.py)
 
@@ -110,8 +111,8 @@ moves or swaps jobs off the last device to finish until nothing improves.
 schedule can beat 1/rate. That turns "looks good" into "at most this far from perfect".
 **Exact baseline.** For small cases one MILP finds the true optimum. Brute force confirms it in the tests.
 
-* Q: When is a GPU worth nominating? *(Only if its speed-up exceeds its TDP ratio to the CPU, and enough of the work can use it.)*
-* Q: Your optimiser beats greedy by 100x in some cells. Impressive? *(No. Greedy bought one CPU for all the CPU-only work. The fair comparison is the best CPU-only fleet.)*
+* Q: When is a GPU worth nominating? *(In a large fleet with many jobs: only if its speed-up exceeds its TDP ratio to the CPU, and enough of the work can use it. With few devices, a slower accelerator can still help by running a job that would otherwise wait.)*
+* Q: Your optimiser beats greedy by 100x in some cells. Impressive? *(No. Greedy bought one CPU for all the CPU-only work. The fair comparison is a CPU-only fleet chosen for the highest rate.)*
 * Q: Does 125 kW mean 125 kW from the wall? *(No. It is the sum of datasheet ratings.)*
 * Exercise: change `y` to 1.5 in a config file, predict the change in the mix, then run it.
 
