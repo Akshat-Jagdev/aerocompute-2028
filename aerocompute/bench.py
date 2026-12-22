@@ -5,15 +5,18 @@ its grid. Each solver gets the loosest stopping tolerance (a power of ten) that 
 that cannot achieve it is recorded as failed, not timed.
 """
 import math
+import multiprocessing as mp
 import random
 import statistics
 import time
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
 from . import cavity, records, solver
 
 ACCURACY = 1.05
+TARGET = 1e-4      # float32 comparison: relative L2 distance to the CPU float64 answer. Float32 stalls near 4e-5 at 2047
 ITERATIVE = {"cg": solver.cg, "mg": solver.multigrid, "mg-refined": solver.multigrid_refined}
 ENERGY = "unavailable: no validated power instrumentation (powermetrics needs root and gives model-based estimates)"
 
@@ -149,6 +152,88 @@ def run_matched(log, sizes=(127, 255, 511, 1023, 2047), repeats=15, seed=2028):
             lo, hi = result["median_ci95_s"] or (result["min_s"], result["max_s"])
             print(f"n={n:5d} {p['method']:10s} {p['dtype']} {p['backend']:9s} {result['median_s']*1e3:9.2f} ms "
                   f"[{lo*1e3:.2f}, {hi*1e3:.2f}] its={its} err/disc={result['error_ratio']:.3f}")
+
+
+def distance(u, ref):
+    """Relative L2 distance to the reference on interior points, evaluated in float64."""
+    d = np.asarray(u, dtype=np.float64)[1:-1, 1:-1] - ref[1:-1, 1:-1]
+    return float(np.linalg.norm(d) / np.linalg.norm(ref[1:-1, 1:-1]))
+
+
+def float32_solve(be, u0, b, cycles):
+    """Host arrays in, host array out. Everything on `be` is float32; the copy back waits for the device."""
+    return solver.multigrid(be, u0, b, tol=1e-30, max_iter=cycles)[0]
+
+
+def cycles_needed(be, u0, b, ref, target=TARGET):
+    for cycles in range(1, 13):
+        if distance(float32_solve(be, u0, b, cycles), ref) <= target:
+            return cycles
+    raise RuntimeError(f"{be.name} float32 cannot come within {target} of the float64 answer at n={u0.shape[0] - 2}")
+
+
+def float32_launch(name, n, cycles, repeats):
+    """Runs in a new process, so the first solve pays for device start-up and shader compilation."""
+    u0, b, _ = solver.problem(n)
+    ref = solver.dst_direct(u0, b)
+    if name != "numpy":
+        import torch  # noqa: F401  Python import time is not solver warm-up
+    times, up, down = [], [], []
+    for _ in range(1 + repeats):
+        t = time.perf_counter()
+        be = solver.Backend(name, "float32")
+        u = float32_solve(be, u0, b, cycles)
+        times.append(time.perf_counter() - t)
+    for _ in range(1 + repeats):                 # the same copies again, timed separately
+        t = time.perf_counter()
+        a, _ = be.array(u0), be.array(b)
+        be.sync()
+        up.append(time.perf_counter() - t)
+        t = time.perf_counter()
+        be.numpy(a)
+        down.append(time.perf_counter() - t)
+    return {"first_s": times[0], "warm_s": statistics.median(times[1:]), "error": distance(u, ref),
+            "copy_s": statistics.median(up[1:]) + statistics.median(down[1:])}
+
+
+def run_float32(log, sizes=(127, 255, 511, 1023, 2047), launches=6, repeats=5, seed=2028):
+    """CPU float32 against GPU float32, both stopped at the same distance from the CPU float64 answer."""
+    names = available_backends()
+    if not any(x in names for x in ("torch-mps", "torch-cuda")):
+        raise RuntimeError("no GPU on this machine")
+    cycles, runs, order = {}, {}, random.Random(seed)
+    for n in sizes:
+        u0, b, _ = solver.problem(n)
+        ref = solver.dst_direct(u0, b)
+        for name in names:
+            cycles[name, n] = cycles_needed(solver.Backend(name, "float32"), u0, b, ref)
+    env = records.environment()
+    for _ in range(launches):
+        for name, n in order.sample(list(cycles), len(cycles)):
+            with ProcessPoolExecutor(1, mp.get_context("spawn")) as pool:   # one at a time: nothing else may compete
+                runs.setdefault((name, n), []).append(pool.submit(float32_launch, name, n, cycles[name, n], repeats).result())
+    rows = []
+    for (name, n), r in sorted(runs.items(), key=lambda x: (x[0][1], x[0][0])):
+        # repeats inside one process are not independent, so the interval is over launches
+        rows.append({"n": n, "backend": name, "cycles": cycles[name, n], "error": max(x["error"] for x in r),
+                     "warm": stats([x["warm_s"] for x in r]), "first": stats([x["first_s"] for x in r]),
+                     "copy_s": statistics.median(x["copy_s"] for x in r)})
+    pairs = []
+    for n in sizes:
+        here = [r for r in rows if r["n"] == n]
+        cpu, gpu = (min((r for r in here if (r["backend"] in ("numpy", "torch-cpu")) == is_cpu), key=lambda r: r["warm"]["median_s"])
+                    for is_cpu in (True, False))
+        pair = {"n": n, "cpu": cpu["backend"], "gpu": gpu["backend"]}
+        for k in ("warm", "first"):
+            pair[f"{k}_speedup"], pair[f"{k}_speedup_ci"] = ratio_ci(cpu[k]["times_s"], gpu[k]["times_s"])
+        pairs.append(pair)
+        print(f"n={n:5d} {pair['cpu']} {cpu['warm']['median_s']*1e3:.2f} ms  {pair['gpu']} {gpu['warm']['median_s']*1e3:.2f} ms  "
+              f"GPU speed-up {pair['warm_speedup']:.2f} [{pair['warm_speedup_ci'][0]:.2f}, {pair['warm_speedup_ci'][1]:.2f}]  "
+              f"first solve {pair['first_speedup']:.3f}  errors {cpu['error']:.2e} {gpu['error']:.2e}")
+    failed = [r for r in rows if r["error"] > TARGET]
+    records.append(log, "float32-match", {"sizes": list(sizes), "launches": launches, "repeats": repeats, "target": TARGET, "seed": seed},
+                   {"rows": rows, "pairs": pairs}, "failed" if failed else "ok", "a timed solve missed the target" if failed else None, env)
+    return pairs
 
 
 def jacobi_benchmark(backend_name, n, dtype, iterations=200, repeats=7, warmups=2):
