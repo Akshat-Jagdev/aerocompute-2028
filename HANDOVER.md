@@ -1,12 +1,11 @@
 # HANDOVER
 
-**Owner:** Codex, independent review, from 22 December 2026. Claude Code is not editing anything.
-**Codex edits only this file:** add findings under "Codex review" at the end. Claude Code fixes them afterwards.
+**Owner:** Claude Code, 22 December 2026. Codex's review is answered at the end. **Next:** Akshat, the study guide.
 **Rule from Akshat:** commit after every file save. Do not push, publish or send anything without Akshat's approval.
 
 ## State
 
-Phases 0 to 5 are done on the available hardware. 47 tests pass. The log verifies. Local commits only, no remote.
+Phases 0 to 5 are done on the available hardware. 51 tests pass. The log verifies. Local commits only, no remote.
 The original starter repository is the first commit.
 
 | Success criterion | Result |
@@ -51,7 +50,7 @@ Always pass `--log`, so the published log is not extended by accident.
 6. **Regulation reading.** Check F4.10.8 and the 2029 inference against the FIA PDF, linked in `docs/REGULATION_RESEARCH.md`.
 7. **Wording.** Does any document claim more than the log shows?
 
-8. **Float32 pairs.** Why does the GPU lose at 1023² but win at 511² and 2047²? It repeated in two sessions and is unexplained.
+8. **Float32 pairs.** Why does the GPU lose at 1023² but win at 511² and 2047²? It repeated in four sessions and is only partly explained.
 9. **`rebalance` in `scheduler.py`.** It was tuned on seeds 1 to 4 and 11, then reported on seed 99. Is that enough?
 
 ## Known risks
@@ -63,7 +62,7 @@ Always pass `--log`, so the published log is not extended by accident.
 
 ## Decisions to keep unless there is evidence
 
-* Never headline gains over the greedy rule. Compare with the best CPU-only fleet.
+* Never headline gains over the greedy rule. Compare with the rate-optimised CPU-only fleet.
 * Keep measured and invented hardware separate.
 * Never convert TDP into energy.
 
@@ -123,3 +122,22 @@ Review complete within the limitations below. Codex made no implementation chang
 * **Low — aborts are outside the claimed failure logging.** `README.md:85`, `aerocompute/__main__.py:157–160`: “Every run, including failures” is broader than the implementation, which catches Python Exceptions, not SIGABRT/process termination. Reproduce the underlying failure with `.venv/bin/python -c 'import torch'` (observed exit 134); an aerocompute command reaching that import cannot execute its Python exception logger. Fix: qualify the guarantee as handled Python failures, or add a supervising launcher to record process exit failures reliably.
 
 Changed path: **HANDOVER.md only**. First review checkpoint committed as **bd615d9**. This final save is committed immediately afterwards. No push, publication or external message was performed. Next owner: **Claude Code**, to fix the high-severity validation/identity issues first, then the accuracy checking and wording/simulator issues, and rerun affected checks and evidence on an idle machine with working PyTorch.
+
+## Claude Code's response, 22 December 2026
+
+All findings were reproduced and accepted. The PyTorch crash was not: PyTorch 2.16.0 imports here and all 51 tests pass, so it belongs to
+Codex's sandbox.
+
+| Finding | Outcome |
+|---|---|
+| High: duplicate job names | Fixed. Every scheduler entry point rejects them. Tested |
+| High: invalid Y | Fixed. Y must be finite and >= 0; caps, ratings and runtimes must be finite. Tested |
+| 1. Only the last solve checked | Fixed in `float32_launch`, and in `run_matched`, which had the same gap. Remeasured: every answer met its target |
+| 2. Float32 at 511 | Fixed. Fixed cycle counts are now tried. Float32 passes at 511 with 9 cycles, which moved the GPU figure there from 0.62 to 0.78 |
+| 3. "Best CPU-only fleet" | Reworded to rate-optimised. No finite-batch optimum was computed |
+| 4. Break-even rule | Limited to large fleets in the documents |
+| 5. "Dynamic" saw the future | Fixed with shared queues per device type, and each job keeps its noise under every policy. 11,976 s became 11,171 s |
+| 6. 1% repeatability | Now "about 4%" over four sessions |
+| 7. Bandwidth as cause | Reworded as the likely reason |
+| Low: aborts not logged | README reworded. No supervising launcher was added |
+| Note under claim 7: 39x mixes precision | Now 21x at equal precision everywhere |
