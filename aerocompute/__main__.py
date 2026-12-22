@@ -1,30 +1,64 @@
-"""CLI: python -m aerocompute {detect,bench,converge,schedule,report,verify,demo}"""
+"""Command line for the AeroCompute 2028 experiments. Every command appends to the experiment log."""
 import argparse
 import json
 import sys
 from pathlib import Path
 
-from . import bench, records, report, scheduler
+from . import bench, live, records, report, scheduler, study
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG = ROOT / "results" / "experiments.jsonl"
 
 
 def show_schedule(path, log):
-    config = json.loads(Path(path).read_text())
-    params = {"config": Path(path).name, "inputs": config}
+    params = {"config": Path(path).name}
     try:
+        config = json.loads(Path(path).read_text())
+        params["inputs"] = config
         result = scheduler.compare(*scheduler.load(config))
-    except (ValueError, RuntimeError, KeyError, TypeError) as e:
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError) as e:
         records.append(log, "schedule", params, status="failed", error=f"{type(e).__name__}: {e}")
         raise SystemExit(f"schedule failed: {e}")
     records.append(log, "schedule", params, result)
-    print(f"{config.get('title', path)}\ncap {result['cap_w']/1000:g} kW nominal TDP. {result['label']}.")
-    for name in ("naive", "optimised"):
-        r = result[name]
-        used = {k: v for k, v in r["counts"].items() if v}
-        tail = f"makespan {r['makespan_s']:.3f} s (lower bound {r['lower_bound_s']:.3f})" if r["feasible"] else r["reason"]
-        print(f"  {name:9s} {r['tdp_w']/1000:8.3f} kW  {used}  {tail}")
+    print(f"{config.get('title', path)}\ncap {result['cap_w']/1000:g} kW rated TDP. {result['label']}.\n"
+          f"no schedule within the cap can beat {result['lower_bound_s']:,.0f} s")
+    for name, r in result["policies"].items():
+        if r["feasible"]:
+            used = {k: v for k, v in r["counts"].items() if v}
+            print(f"  {name:26s} {r['makespan_s']:10,.0f} s  (+{r['gap_to_bound']:.1%})  {r['tdp_w']/1000:.2f} kW  {used}")
+        else:
+            print(f"  {name:26s} infeasible: {r['reason']}")
+
+
+def show_study(log):
+    result = study.exact_gaps(log, 100, seed=99)   # seed 99 was held out while the local search was written
+    print("gap to the proven optimum, 100 small random cases")
+    for name, g in result["gap_to_optimum"].items():
+        print(f"  {name:26s} median {g['median']:.1%}  p90 {g['p90']:.1%}  worst {g['max']:.1%}  infeasible {result['infeasible'][name]}")
+    print("hypothetical 125 kW fleet: gain over the best CPU-only fleet")
+    for c in study.sensitivity(log):
+        print(f"  speed-up {c['speedup']:5.2f}  CPU-locked {c['cpu_locked_share']:.0%}  gain {c['gain_vs_cpu_only']:.2f}x"
+              f"  accelerators use {c['accelerator_tdp_share']:.0%} of TDP  gap to bound {c['gap_to_bound']:.1%}")
+    print("runtime estimates wrong by lognormal noise: median makespan, s")
+    for r in study.estimate_error(log):
+        print(f"  sigma {r['sigma']:.1f}  " + "  ".join(f"{k} {r[k]['median']:,.0f}" for k in ("static", "dynamic", "fifo static")))
+
+
+def show_converge(log):
+    for c in bench.convergence_study(log):
+        print(f"n={c['n']:4d}  V-cycles={c['iterations']:3d}  L2={c['l2_error']:.3e}  order={c['order'] and round(c['order'], 3)}")
+
+
+def show_cavity(log):
+    for re, r in bench.cavity_study(log):
+        for g in r["grids"]:
+            print(f"Re={re} cells={g['cells']:4d} u_min={g['u_min']:.5f} v_max={g['v_max']:.5f} v_min={g['v_min']:.5f} "
+                  f"max diff to Ghia u {g['u_max_diff']:.4f} v {g['v_max_diff']:.4f} steady={g['converged']}")
+        for k, v in r["grid_convergence"].items():
+            if v["order"]:
+                ref = (r["spectral_reference"] or {}).get(k)
+                print(f"  {k:7s} order {v['order']:.2f}  extrapolated {v['extrapolated']:.5f}  GCI {v['gci_fine']:.2%}"
+                      + (f"  spectral {ref:.5f}" if ref else ""))
 
 
 def main(argv=None):
@@ -32,18 +66,20 @@ def main(argv=None):
     ap.add_argument("--log", default=str(LOG), help="append-only experiment log")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("detect", help="what hardware is really available")
-    b = sub.add_parser("bench", help="measured Jacobi and CG benchmarks")
-    b.add_argument("--sizes", type=int, nargs="+", default=[128, 256, 512, 1024])
-    b.add_argument("--iterations", type=int, default=200)
-    b.add_argument("--repeats", type=int, default=7)
-    b.add_argument("--no-cg", action="store_true")
-    sub.add_parser("converge", help="grid convergence against the exact solution")
-    s = sub.add_parser("schedule", help="TDP-capped hardware selection and job placement")
+    sub.add_parser("converge", help="Poisson: error against the exact solution on five grids")
+    sub.add_parser("cavity", help="Navier-Stokes cavity: grid refinement and published values")
+    b = sub.add_parser("bench", help="time to equal accuracy, every solver and backend")
+    b.add_argument("--sizes", type=int, nargs="+", default=[127, 255, 511, 1023, 2047], help="each must be 2^k - 1")
+    b.add_argument("--repeats", type=int, default=15)
+    sub.add_parser("kernel", help="raw stencil rate and cavity run time per backend")
+    li = sub.add_parser("live", help="execute real schedules on this machine's CPU cores and GPU")
+    li.add_argument("--rounds", type=int, default=5)
+    sub.add_parser("study", help="modelled scheduling experiments")
+    s = sub.add_parser("schedule", help="one scenario file, every policy")
     s.add_argument("config")
     r = sub.add_parser("report", help="export Markdown, CSV and JSON")
     r.add_argument("--out", default=str(ROOT / "reports"))
     sub.add_parser("verify", help="check the log's hash chain")
-    sub.add_parser("demo", help="small end-to-end run (about a minute)")
     a = ap.parse_args(argv)
 
     if a.cmd == "detect":
@@ -51,13 +87,20 @@ def main(argv=None):
         print(json.dumps(env, indent=1))
         for d in ("mps", "cuda"):
             print(f"{d}: {'available' if d in env['devices_available'] else 'NOT available'}")
-    elif a.cmd == "bench":
-        bench.run_suite(a.log, a.sizes, a.iterations, a.repeats)
-        if not a.no_cg:
-            bench.run_cg(a.log, [n for n in a.sizes if n <= 512])
     elif a.cmd == "converge":
-        for c in bench.convergence_study(a.log):
-            print(f"n={c['n']:4d} its={c['iterations']:4d} L2={c['l2_error']:.3e} order={c['order'] and round(c['order'], 3)}")
+        show_converge(a.log)
+    elif a.cmd == "cavity":
+        show_cavity(a.log)
+    elif a.cmd == "bench":
+        bench.run_matched(a.log, a.sizes, a.repeats)
+    elif a.cmd == "kernel":
+        bench.run_kernel(a.log)
+        bench.cavity_backends(a.log)
+    elif a.cmd == "live":
+        if live.run(a.log, rounds=a.rounds) is None:
+            print("no GPU on this machine; recorded as failed")
+    elif a.cmd == "study":
+        show_study(a.log)
     elif a.cmd == "schedule":
         show_schedule(a.config, a.log)
     elif a.cmd == "report":
@@ -66,14 +109,6 @@ def main(argv=None):
         ok, message = records.verify(a.log)
         print(("OK: " if ok else "FAILED: ") + message)
         return 0 if ok else 1
-    elif a.cmd == "demo":
-        log = Path(a.log).with_name("demo.jsonl")
-        bench.run_suite(log, (128, 512), 100, 3, ("float32",))
-        bench.convergence_study(log, (16, 32, 64))
-        for cfg in sorted((ROOT / "configs").glob("*.json")):
-            show_schedule(cfg, log)
-        print(f"wrote {report.export(log, ROOT / 'reports' / 'demo')}")
-        print(records.verify(log)[1])
     return 0
 
 
