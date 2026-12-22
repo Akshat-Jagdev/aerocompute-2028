@@ -101,6 +101,16 @@ def markdown(log):
                 f"{len(again)} cases were run in two separate sessions. Newest median divided by the previous one: "
                 f"{sum(abs(x['ratio'] - 1) <= 0.05 for x in again)} of {len(again)} within 5%. Largest changes:", "",
                 table(["n", "case", "ratio"], [[x["n"], x["case"], f"{x['ratio']:.2f}"] for x in worst[:5]]), ""]
+    for r in latest(log, "float32-match")[-1:]:
+        if r["status"] == "ok":
+            p, res = r["params"], r["result"]
+            out += ["## Float32 on CPU against float32 on GPU, same error (measured)", "",
+                    f"Every solve ends within {p['target']:g} (relative L2) of the CPU float64 answer. Medians over {p['launches']} new processes. "
+                    "Times include copies to and from the GPU. \"First\" is the first solve in a new process.", "",
+                    table(["n", "backend", "V-cycles", "error against float64", "warm solve, ms", "first solve, ms", "copies, ms"],
+                          [[x["n"], x["backend"], x["cycles"], f"{x['error']:.2e}", ms(x["warm"]["median_s"]), ms(x["first"]["median_s"]), ms(x["copy_s"])] for x in res["rows"]]), "",
+                    table(["n", "fastest CPU backend", "GPU speed-up, warm [95% CI]", "GPU speed-up, first solve [95% CI]"],
+                          [[x["n"], x["cpu"], *(f"{x[k + '_speedup']:.2f} [{x[k + '_speedup_ci'][0]:.2f}, {x[k + '_speedup_ci'][1]:.2f}]" for k in ("warm", "first"))] for x in res["pairs"]]), ""]
     profile = {}
     for r in records.read(log):
         if r["kind"] == "benchmark" and r["params"]["test"] == "profile" and r["status"] == "ok":
@@ -138,6 +148,13 @@ def markdown(log):
                     table(["n", *(f"{k} worker(s)" for k in range(1, r["params"]["cpu_workers"] + 1))],
                           [[n, *(f"{x / t[0]:.2f}x" for x in t)] for n, t in sorted(r["result"]["job_time_by_active_cpu_workers_s"].items(), key=lambda x: int(x[0]))]),
                     "", "Second table: time per job relative to one CPU worker.", ""]
+    fixed = [r for r in latest(log, "fixed-inventory") if r["status"] == "ok"]
+    if fixed:
+        out += ["## Scheduling on fixed installed hardware (modelled, invented devices)", "",
+                "The installed hardware is checked against the cap first, idle devices included. FIFO and greedy: median over random arrival orders.", "",
+                table(["scenario", "installed", "rated kW", "optimised, s", "gap to bound", "FIFO, s", "FIFO / optimised", "greedy / optimised"],
+                      [[r["params"]["config"], ", ".join(f"{v} {k}" for k, v in x["counts"].items() if v), f"{x['tdp_w'] / 1000:g}", f"{x['optimised_s']:,.0f}", f"{x['gap_to_bound']:.1%}",
+                        f"{x['fifo']['median_s']:,.0f}", f"{x['fifo']['over_optimised']:.2f}", f"{x['greedy']['over_optimised']:.2f}"] for r in fixed for x in [r["result"]]]), ""]
     for r in latest(log, "policy-exact")[-1:]:
         out += ["## Gap to the proven optimum, small random cases (modelled)", "", table(["policy", "median", "p90", "worst", "infeasible"],
                 [[k, f"{g['median']:.1%}", f"{g['p90']:.1%}", f"{g['max']:.1%}", r["result"]["infeasible"][k]] for k, g in in_policy_order(r["result"]["gap_to_optimum"])]), ""]
