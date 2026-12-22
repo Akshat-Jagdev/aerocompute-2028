@@ -18,12 +18,13 @@ supporting engineering or simulation teams.
 The published 2028 rules cap the rated power of CFD processors and allow GPUs. I built an independent prototype to ask when a GPU is
 worth its share of such a budget, if accuracy must not drop. It uses only generic equations and public documents.
 
-On my laptop, the GPU did not win. At equal accuracy it was slower on smaller grids and only tied on the largest. A better algorithm on
+On my laptop, the GPU brought little. At full accuracy it was slower on smaller grids and only tied on the largest. With a looser
+single-precision target it won two of five grids, by at most 17%. A better algorithm on
 the same CPU gave a 39-fold gain over a basic one. My first schedules were also up to 2.9 times too optimistic, until I timed jobs under
 realistic load. The flow solver agrees with a published reference solution.
 
 It is a small 2D study, not production CFD, and I have not yet tested an NVIDIA GPU. I built it with substantial help from AI tools. The
-question, the constraints and the decision to report a negative result were mine, and I would welcome questions about any part.
+question, the constraints and the decision to report an unflattering result were mine, and I would welcome questions about any part.
 
 Before this, I completed a short software internship at Bhilai Steel Plant, where I built a Java and MySQL records system. I have also
 built full-stack and IoT projects in JavaScript.
