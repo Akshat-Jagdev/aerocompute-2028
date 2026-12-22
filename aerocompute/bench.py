@@ -55,7 +55,11 @@ def run_solver(method, be, u0, b, tol):
 
 
 def calibrate(method, be, u0, b, exact, floor):
-    """Loosest power-of-ten tolerance whose answer meets the accuracy target. (tol or None, best ratio seen)."""
+    """Loosest power-of-ten tolerance whose answer meets the accuracy target.
+
+    Returns (tol or None, error ratio). On failure the ratio is the closest of the stopping points tried;
+    in float32 the error wanders once the residual stalls, so a lucky cycle may be closer than any of them.
+    """
     if method == "dst":
         return 0.0, solver.l2_error(solver.dst_direct(u0, b), exact) / floor
     best = math.inf
@@ -114,7 +118,7 @@ def run_matched(log, sizes=(127, 255, 511, 1023, 2047), repeats=15, seed=2028):
                 records.append(log, "benchmark", params, status="failed", error=str(e), env=env)
                 continue
             if tol is None:
-                error = f"accuracy target not reached: best error {ratio:.2f} x discretisation error"
+                error = f"no reachable tolerance meets the accuracy target; closest stopping point {ratio:.2f} x discretisation error"
                 records.append(log, "benchmark", params, {"error_ratio": ratio}, "failed", error, env)
                 print(f"n={n:5d} {method:10s} {dtype} {name:9s} FAILED {error}")
                 continue

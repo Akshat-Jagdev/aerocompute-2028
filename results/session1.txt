@@ -85,3 +85,79 @@ no schedule within the cap can beat 3,600 s
   optimised                       3,600 s  (+0.0%)  125.00 kW  {'hypo-cpu-96c': 225, 'hypo-acc': 50}
   optimised + local search        3,600 s  (+0.0%)  125.00 kW  {'hypo-cpu-96c': 225, 'hypo-acc': 50}
 ### bench  16:04:08 Now drawing from 'Battery Power'
+n=  127 dst        float64 numpy          0.32 ms [0.32, 0.33] its=1 err/disc=1.000
+n=  127 mg         float32 numpy          1.50 ms [1.47, 1.52] its=4 err/disc=1.025
+n=  127 mg-refined float32 numpy          1.76 ms [1.69, 1.79] its=4 err/disc=1.024
+n=  127 mg         float32 torch-cpu      2.21 ms [2.10, 2.23] its=4 err/disc=1.025
+n=  127 mg         float64 numpy          2.28 ms [2.22, 2.31] its=4 err/disc=1.024
+n=  127 mg         float64 torch-cpu      2.36 ms [2.31, 2.48] its=4 err/disc=1.024
+n=  127 mg-refined float32 torch-cpu      2.43 ms [2.35, 2.52] its=4 err/disc=1.024
+n=  127 mg-refined float32 torch-mps      8.74 ms [8.07, 9.60] its=4 err/disc=1.024
+n=  127 mg         float32 torch-mps      9.55 ms [9.27, 10.11] its=4 err/disc=1.025
+n=  127 cg         float64 torch-cpu     25.23 ms [25.09, 25.82] its=287 err/disc=0.998
+n=  127 cg         float64 numpy         27.01 ms [26.95, 27.91] its=287 err/disc=0.998
+n=  255 dst        float64 numpy          1.10 ms [1.08, 1.15] its=1 err/disc=1.000
+n=  255 mg         float32 numpy          5.35 ms [5.28, 5.42] its=5 err/disc=1.026
+n=  255 mg-refined float32 numpy          6.35 ms [6.28, 6.46] its=5 err/disc=1.022
+n=  255 mg         float32 torch-cpu      9.85 ms [9.50, 9.99] its=5 err/disc=1.026
+n=  255 mg         float64 numpy          9.88 ms [9.78, 10.11] its=5 err/disc=1.022
+n=  255 mg-refined float32 torch-cpu     10.30 ms [10.15, 10.64] its=5 err/disc=1.022
+n=  255 mg         float64 torch-cpu     11.26 ms [10.84, 11.84] its=5 err/disc=1.022
+n=  255 mg         float32 torch-mps     15.50 ms [15.13, 16.32] its=5 err/disc=1.026
+n=  255 mg-refined float32 torch-mps     17.71 ms [17.22, 18.27] its=5 err/disc=1.022
+n=  255 cg         float64 numpy        210.04 ms [206.79, 219.43] its=623 err/disc=1.000
+n=  255 cg         float64 torch-cpu    276.51 ms [274.23, 292.27] its=623 err/disc=1.000
+n=  511 mg         float32 numpy     FAILED accuracy target not reached: best error 1.06 x discretisation error
+n=  511 mg         float32 torch-cpu FAILED accuracy target not reached: best error 1.06 x discretisation error
+n=  511 mg         float32 torch-mps FAILED accuracy target not reached: best error 1.06 x discretisation error
+n=  511 dst        float64 numpy          4.48 ms [4.39, 4.96] its=1 err/disc=1.000
+n=  511 mg-refined float32 numpy         27.54 ms [27.36, 28.06] its=6 err/disc=1.015
+n=  511 mg-refined float32 torch-cpu     32.05 ms [31.54, 32.13] its=6 err/disc=1.015
+n=  511 mg         float64 torch-cpu     32.77 ms [32.45, 33.48] its=6 err/disc=1.015
+n=  511 mg         float64 numpy         43.66 ms [43.55, 44.31] its=6 err/disc=1.015
+n=  511 mg-refined float32 torch-mps     45.65 ms [42.50, 46.34] its=6 err/disc=1.015
+n= 1023 mg         float32 numpy     FAILED accuracy target not reached: best error 4.17 x discretisation error
+n= 1023 mg         float32 torch-cpu FAILED accuracy target not reached: best error 4.17 x discretisation error
+n= 1023 mg         float32 torch-mps FAILED accuracy target not reached: best error 4.17 x discretisation error
+n= 1023 dst        float64 numpy         21.04 ms [20.93, 21.29] its=1 err/disc=1.000
+n= 1023 mg-refined float32 torch-cpu    137.26 ms [136.95, 138.20] its=8 err/disc=1.000
+n= 1023 mg-refined float32 numpy        153.92 ms [153.15, 154.82] its=8 err/disc=1.000
+n= 1023 mg-refined float32 torch-mps    160.00 ms [158.71, 161.12] its=8 err/disc=1.000
+n= 1023 mg         float64 torch-cpu    208.30 ms [207.23, 209.19] its=8 err/disc=1.000
+n= 1023 mg         float64 numpy        242.88 ms [242.45, 244.09] its=8 err/disc=1.000
+n= 2047 mg         float32 numpy     FAILED accuracy target not reached: best error 20.73 x discretisation error
+n= 2047 mg         float32 torch-cpu FAILED accuracy target not reached: best error 20.73 x discretisation error
+n= 2047 mg         float32 torch-mps FAILED accuracy target not reached: best error 20.73 x discretisation error
+n= 2047 dst        float64 numpy        123.11 ms [122.92, 123.39] its=1 err/disc=1.000
+n= 2047 mg-refined float32 torch-mps    644.21 ms [626.28, 650.47] its=8 err/disc=1.005
+n= 2047 mg-refined float32 torch-cpu    652.55 ms [649.54, 660.78] its=8 err/disc=1.005
+n= 2047 mg-refined float32 numpy        689.59 ms [687.32, 694.39] its=8 err/disc=1.005
+n= 2047 mg         float64 torch-cpu    921.83 ms [915.88, 930.70] its=8 err/disc=1.005
+n= 2047 mg         float64 numpy       1096.16 ms [1090.20, 1104.09] its=8 err/disc=1.005
+### kernel  16:06:12 Now drawing from 'Battery Power'
+kernel n=  255 numpy         983 Mpoints/s  diff=0.0e+00
+kernel n=  255 torch-cpu     448 Mpoints/s  diff=0.0e+00
+kernel n=  255 torch-mps    1379 Mpoints/s  diff=0.0e+00
+kernel n= 1023 numpy         970 Mpoints/s  diff=0.0e+00
+kernel n= 1023 torch-cpu    1225 Mpoints/s  diff=0.0e+00
+kernel n= 1023 torch-mps     978 Mpoints/s  diff=0.0e+00
+kernel n= 2047 numpy         749 Mpoints/s  diff=0.0e+00
+kernel n= 2047 torch-cpu     724 Mpoints/s  diff=0.0e+00
+kernel n= 2047 torch-mps     963 Mpoints/s  diff=0.0e+00
+cavity 128 numpy     float64   4.23 s  dpsi=0.0e+00 converged=True
+cavity 128 numpy     float32   2.18 s  dpsi=3.9e-07 converged=True
+cavity 128 torch-cpu float64   4.21 s  dpsi=0.0e+00 converged=True
+cavity 128 torch-cpu float32   2.81 s  dpsi=3.9e-07 converged=True
+cavity 128 torch-mps float32   5.11 s  dpsi=3.9e-07 converged=True
+### live  16:07:28 Now drawing from 'Battery Power'
+n= 127 slowdown with 1..4 CPU workers: 1.00x 1.04x 1.09x 1.14x
+n= 511 slowdown with 1..4 CPU workers: 1.00x 1.09x 1.28x 1.65x
+n=1023 slowdown with 1..4 CPU workers: 1.00x 1.36x 2.20x 3.14x
+n=2047 slowdown with 1..4 CPU workers: 1.00x 1.67x 2.49x 3.19x
+live cpu-only, lpt, solo runtimes     predicted 1.22 s  measured 3.70 s [3.61, 4.02]
+live cpu-only, lpt, loaded runtimes   predicted 4.00 s  measured 3.98 s [3.86, 4.28]
+live gpu-only, lpt, solo runtimes     predicted 5.01 s  measured 5.12 s [4.88, 5.16]
+live hybrid, fifo, solo runtimes      predicted 1.61 s  measured 3.97 s [3.74, 5.29]
+live hybrid, lpt, solo runtimes       predicted 1.22 s  measured 4.17 s [3.54, 4.93]
+live hybrid, lpt, loaded runtimes     predicted 3.30 s  measured 4.19 s [3.90, 4.22]
+### end 16:10:43
