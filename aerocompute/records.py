@@ -44,7 +44,7 @@ def environment():
         "torch_threads": torch.get_num_threads(),
         "devices_available": available_devices(),
         "git_commit": run("git", "rev-parse", "--short", "HEAD"),
-        "git_dirty": bool(run("git", "status", "--porcelain")),
+        "git_dirty": bool(run("git", "status", "--porcelain", "--", ":/", ":(exclude,top)results", ":(exclude,top)reports")),
         "power": (run("pmset", "-g", "batt") or "").split("\n")[0] or None,
         "load_average": os.getloadavg()[0],
     }
