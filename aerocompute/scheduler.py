@@ -195,9 +195,50 @@ def dispatch(devices, counts, todo, policy):
     return {"makespan_s": max(finish), "assignments": placed}
 
 
+def rebalance(devices, counts, jobs, schedule):
+    """Move or swap jobs off the last device to finish until no single exchange helps. Never makes a schedule worse."""
+    slots, by_name = _slots(devices, counts), {j.name: j for j in jobs}
+    queues = [[] for _ in slots]
+    for a in schedule["assignments"]:
+        queues[a["slot"]].append(a["job"])
+
+    def cost(names, i):
+        return sum(by_name[x].runtime_s[slots[i].name] if eligible(by_name[x], slots[i]) else float("inf") for x in names)
+
+    load = [cost(q, i) for i, q in enumerate(queues)]
+
+    def exchange():
+        last = max(range(len(slots)), key=load.__getitem__)
+        for out in dict.fromkeys(queues[last]):
+            for i in range(len(slots)):
+                for back in (None, *dict.fromkeys(queues[i])) if i != last else ():
+                    mine, other = list(queues[last]), list(queues[i])
+                    mine.remove(out)
+                    other.append(out)
+                    if back is not None:
+                        other.remove(back)
+                        mine.append(back)
+                    a, b = cost(mine, last), cost(other, i)
+                    if max(a, b) < load[last] * (1 - 1e-9):
+                        queues[last], queues[i], load[last], load[i] = mine, other, a, b
+                        return True
+        return False
+
+    while exchange():
+        pass
+    placed = []
+    for i, q in enumerate(queues):
+        t = 0.0
+        for x in q:
+            end = t + by_name[x].runtime_s[slots[i].name]
+            placed.append({"job": x, "device": slots[i].name, "slot": i, "start_s": t, "end_s": end})
+            t = end
+    return {"makespan_s": max(load), "assignments": placed}
+
+
 def optimise_dispatch(devices, counts, jobs):
-    """Best of longest-first and a MILP that splits job types between device types, then runs longest-first in each."""
-    best = dispatch(devices, counts, arrival_order(jobs), "lpt")
+    """Best of longest-first and a MILP that splits job types between device types. Both are then rebalanced."""
+    best = rebalance(devices, counts, jobs, dispatch(devices, counts, arrival_order(jobs), "lpt"))
     kinds = [d for d in devices if counts.get(d.name, 0)]
     K, J = len(kinds), len(jobs)
     unit = sum(j.count * min(j.runtime_s.values()) for j in jobs)
@@ -223,8 +264,7 @@ def optimise_dispatch(devices, counts, jobs):
         if todo:
             placed += [a | {"slot": a["slot"] + first_slot} for a in dispatch([d], counts, todo, "lpt")["assignments"]]
         first_slot += counts[d.name]
-    split = {"makespan_s": max(a["end_s"] for a in placed), "assignments": placed}
-    return min(best, split, key=lambda r: r["makespan_s"])
+    return min(best, rebalance(devices, counts, jobs, {"assignments": placed}), key=lambda r: r["makespan_s"])
 
 
 def schedule_installed(devices, counts, jobs, cap_w, y=1.0, orders=20):
