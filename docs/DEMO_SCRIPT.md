@@ -1,6 +1,6 @@
 # Two-minute demo
 
-Before you start: run `.venv/bin/streamlit run app.py`, open the first tab, and close other apps. About 270 spoken words.
+Before you start: run `.venv/bin/streamlit run app.py`, open the first tab, and close other apps. About 290 spoken words.
 
 **0:00, title.**
 "From 2028, Formula 1 teams may use GPUs for aerodynamic simulation, but the rated power of their installed processors is capped at
@@ -9,8 +9,8 @@ independent project on generic equations, built with a lot of AI help."
 
 **0:20, *CPU against GPU*.**
 "Every solver here must reach the same accuracy before I time it. On my laptop the GPU loses on small grids and only ties on the
-largest. The green line is a direct CPU solver, and it beats both, though it only works on simple boxes. These failures at the bottom
-are single precision running out of digits. Correcting it in double precision fixes them."
+largest. The green line is a direct CPU solver, and it beats both, though it only works on simple boxes. These failures
+are single precision running out of digits. Correcting it in double precision fixes them. With a looser target in single precision only, the GPU wins two of five grids, by 17% at most."
 
 **0:50, *Accuracy*.**
 "This is a real flow solver, for a box of fluid with a moving lid. The line is mine and the circles are published values. When I refine
@@ -29,7 +29,7 @@ CPU just to break even. The gain drops quickly if some work has to stay on CPUs.
 
 ## Likely questions
 
-* *So the GPU was useless?* On this machine, for this problem, yes. A data-centre GPU has double precision and its own memory, and I
+* *So the GPU was useless?* On this machine, nearly: at full accuracy it never clearly won, and in single precision it won by 17% at most. A data-centre GPU has double precision and its own memory, and I
   have not tested one.
 * *Did you write this?* "AI wrote most of the code. I set the question and the rules, and I can take you through any part you choose."
   **Only say the last part once it is true.** Use the [study guide](STUDY_GUIDE.md).
