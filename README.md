@@ -1,0 +1,88 @@
+# AeroCompute 2028
+
+**Question: when computing is capped by rated power, how should it be spent without losing numerical accuracy?**
+
+From 2028, Formula 1's rules let teams use GPUs as well as CPUs for aerodynamic simulation, and cap the *rated thermal design
+power* of the installed processors at 125 kW ([what the rules say, with page references](docs/REGULATION_RESEARCH.md)).
+That makes hardware choice an optimisation problem. This project studies it with open, generic problems:
+
+1. **Verified solvers**: a 2D Poisson equation with a known answer, and a small Navier-Stokes solver for the lid-driven cavity.
+2. **Fair measurements**: CPU and GPU are timed only when they reach the same accuracy.
+3. **A scheduler** that picks hardware under a rated-power budget and places jobs, judged against strong baselines, proven
+   optima and a certified bound.
+
+Results and limitations: [technical report](docs/TECHNICAL_REPORT.md) · [generated tables](reports/report.md) · [two-page case study](docs/CASE_STUDY.md)
+
+> Independent research prototype by Akshat Jagdev, built with heavy AI assistance. Not affiliated with or endorsed by Ferrari, the
+> FIA or any team. No car geometry, team data or aerodynamic results. Not a compliance tool.
+
+## Run it
+
+Needs Python 3.12 and [uv](https://docs.astral.sh/uv/). Tested on macOS with an Apple M1 (8 GB).
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install -r requirements.lock          # exact versions used for the results
+.venv/bin/python -m pytest -q                # about 15 seconds
+.venv/bin/streamlit run app.py               # dashboard on the included results
+```
+
+Reproduce the experiments (about 8 minutes on an M1). Use a new log so the published one stays intact:
+
+```bash
+L="--log results/mine.jsonl"
+.venv/bin/python -m aerocompute $L detect      # what hardware is really here
+.venv/bin/python -m aerocompute $L converge    # Poisson error on five grids
+.venv/bin/python -m aerocompute $L cavity      # flow solver against published values
+.venv/bin/python -m aerocompute $L study       # scheduling experiments (modelled)
+.venv/bin/python -m aerocompute $L schedule configs/illustrative_125kw.json
+.venv/bin/python -m aerocompute $L bench       # time to equal accuracy, CPU and GPU
+.venv/bin/python -m aerocompute $L kernel      # raw stencil rate, cavity per backend
+.venv/bin/python -m aerocompute $L live        # run real schedules on CPU cores plus GPU
+.venv/bin/python -m aerocompute $L verify
+.venv/bin/python -m aerocompute $L report --out reports/mine
+```
+
+In zsh, write `${=L}` instead of `$L`, or paste the option by hand.
+
+### NVIDIA: written, never tested
+On a CUDA machine, install a CUDA build of PyTorch and run the same commands. `torch-cuda` is detected automatically, and
+the GPU tests run against it. Until someone does that, treat CUDA support as unverified.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  subgraph numerics[Numerics]
+    solver[solver.py<br/>Poisson: CG, multigrid,<br/>refinement, direct] --> cavity[cavity.py<br/>Navier-Stokes cavity]
+  end
+  subgraph measure[Measured on this machine]
+    bench[bench.py<br/>equal-accuracy timing]
+    live[live.py<br/>real schedules, contention]
+  end
+  subgraph model[Modelled on invented hardware]
+    scheduler[scheduler.py<br/>MILP, dispatch,<br/>exact, bound] --> study[study.py<br/>policies, sensitivity]
+  end
+  solver --> bench
+  cavity --> bench
+  solver --> live
+  scheduler --> live
+  bench --> log[(results/experiments.jsonl<br/>hash-chained log)]
+  live --> log
+  study --> log
+  log --> report[report.py<br/>tables, manifest]
+  log --> app[app.py<br/>dashboard]
+```
+
+Measured and modelled results never mix: no measured runtime feeds the hypothetical fleet, and no invented device appears in a
+benchmark.
+
+## Audit trail
+
+Every run, including failures, is appended to `results/experiments.jsonl` with its parameters, environment, code commit and a hash
+of the previous record. `verify` detects edits, reordering and deletions in the middle. It cannot detect someone rewriting the whole
+file, or removing the newest lines unless the last hash was noted elsewhere (`reports/manifest.json` records it).
+
+## More
+
+[Study guide](docs/STUDY_GUIDE.md) · [Two-minute demo script](docs/DEMO_SCRIPT.md) · [Review handoff](HANDOVER.md)
