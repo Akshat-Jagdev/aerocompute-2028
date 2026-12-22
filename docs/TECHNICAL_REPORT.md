@@ -1,6 +1,6 @@
 # Technical report
 
-AeroCompute 2028 · 22 December 2026 · measured on one Apple M1 MacBook Air (8 GB, 7-core GPU), on battery power, then repeated on mains
+AeroCompute 2028 · 22 December 2026 · measured on one Apple M1 MacBook Air (8 GB, 7-core GPU), on mains power for section 3's timing tables, on battery for the rest
 
 ## Summary
 
@@ -8,14 +8,15 @@ From 2028 the F1 rules cap the rated thermal design power (TDP) of installed CFD
 ([sources](REGULATION_RESEARCH.md)). I asked how to spend a budget like that without giving up accuracy.
 
 1. **The GPU did not win on this machine.** At equal accuracy the M1 GPU was slower than the best CPU multigrid on grids up to
-   1023², and tied at 2047² (1.01 times, 95% interval 1.00 to 1.02). At a looser target that float32 can reach alone, it won
-   slightly on two grids (1.17 times at 511², 1.11 at 2047²) and lost on the other three.
-2. **The algorithm mattered far more than the processor.** On the same CPU at 255², multigrid was 39 times faster than plain
-   conjugate gradient. A direct sine-transform solver on the CPU beat the GPU's multigrid 5.1 times at 2047².
-3. **Single precision alone was not accurate enough** from 511² upwards. Correcting it with double-precision residuals fixed that.
+   1023², and tied at 2047² (1.01 times). At a looser target that float32 can reach alone, it won
+   slightly on two grids (1.15 times at 511², 1.13 at 2047²) and lost on the other three.
+2. **The algorithm mattered far more than the processor.** On the same CPU at 255², multigrid was 21 times faster than plain
+   conjugate gradient in the same precision, and 39 times faster when multigrid also used float32. A direct sine-transform solver on the CPU beat the GPU's multigrid 5.2 times at 2047².
+3. **Single precision alone was not accurate enough** at 1023² and 2047², and only just at 511². Correcting it with
+   double-precision residuals fixed that.
 4. **Runtimes measured one job at a time made bad plans.** With four CPU workers busy, large jobs ran about three times slower, so
    those plans finished 2.2 to 2.9 times later than predicted. Runtimes measured under load were within 3 to 17%.
-5. **In a model with invented hardware**, an accelerator pays off only when its speed-up exceeds its TDP ratio to the CPU, and
+5. **In a model with invented hardware**, with a large, divisible fleet, an accelerator pays off only when its speed-up exceeds its TDP ratio to the CPU, and
    the gain shrinks quickly when some work must stay on CPUs.
 
 Items 1 to 4 are measurements. Item 5 is a model.
@@ -26,7 +27,8 @@ Items 1 to 4 are measurements. Item 5 is a model.
 vorticity and stream-function form. Second-order finite differences on uniform grids.
 
 **Equal accuracy.** The error left by the grid itself is the floor. Each solver uses the loosest power-of-ten tolerance that ends
-within 1.05 times that floor. One that cannot is recorded as failed, not timed.
+within 1.05 times that floor, or, if none does, the fewest multigrid cycles that do. One that still misses is recorded as failed, not
+timed. Every timed answer is checked.
 
 **Timing.** Fifteen repeats in shuffled order after a warm-up, with GPU synchronisation and with copies to and from the GPU
 included. I report medians, order-statistic 95% intervals, and bootstrap intervals for ratios. The benchmark ran in two
@@ -60,21 +62,23 @@ uncertainty there is 1.4 to 2.0%. I had no spectral reference for Re = 400, so t
 
 | Grid | Best CPU multigrid, ms | Best GPU multigrid, ms | GPU speed-up [95%] | CPU direct solver, ms |
 |---|---|---|---|---|
-| 127² | 1.44 | 8.78 | 0.16 [0.16, 0.17] | 0.31 |
-| 255² | 5.27 | 15.61 | 0.34 [0.32, 0.35] | 1.04 |
-| 511² | 26.99 | 43.51 | 0.62 [0.61, 0.63] | 4.41 |
-| 1023² | 135.01 | 152.57 | 0.88 [0.87, 0.90] | 20.68 |
-| 2047² | 633.88 | 629.46 | 1.01 [1.00, 1.02] | 122.78 |
+| 127² | 1.46 | 8.85 | 0.17 [0.16, 0.17] | 0.30 |
+| 255² | 5.29 | 15.79 | 0.33 [0.32, 0.35] | 1.04 |
+| 511² | 27.73 | 35.36 | 0.78 [0.75, 0.82] | 4.35 |
+| 1023² | 135.87 | 156.66 | 0.87 [0.86, 0.87] | 20.73 |
+| 2047² | 639.02 | 632.88 | 1.01 [1.00, 1.01] | 122.28 |
 
-Between sessions, 38 of 40 cases changed by 5% or less. The interval covers variation within one session only, so I call 2047² a
+Between the last two sessions, 42 of 43 cases changed by 5% or less. **The 511² GPU figure is the least certain**: the corrected solve
+jumped between about 29 and 44 ms within one session, and an earlier version of this table, which did not try fixed cycle counts, gave 0.62. The interval covers variation within one session only, so I call 2047² a
 tie, not a win.
 
 **Why no win?** One cycle at 2047² takes 46.5 ms on the GPU and 53.4 ms on the CPU, a ratio of 1.15. The double-precision step must
 run on the CPU because the Apple GPU has no float64. It adds 17 ms per cycle to both, and copying adds about 4 ms for the GPU.
 Small coarse grids also suit a GPU badly: a 63² cycle takes 1.0 ms on the GPU and 0.1 ms on the CPU.
 
-**Precision.** Float32 multigrid ended at 1.06, 4.17 and 20.73 times the grid's own error at 511², 1023² and 2047², on every backend.
-The 511² failure is marginal, and the error wanders from cycle to cycle once the residual stalls. The larger ones are clear.
+**Precision.** At 1023² and 2047² float32 multigrid never met the target in 20 cycles, and stopping on the residual left 4.17 and
+20.73 times the grid's own error. At 511² it met the target after 9 cycles, but the error wanders from cycle to cycle and some later
+cycles miss it again, so I would not rely on it.
 
 **Flow solver.** The 128-cell cavity in float32 took 2.2 s with NumPy and 5.0 s on the GPU: small grids and many steps.
 
@@ -84,15 +88,16 @@ needed the same number of cycles and ended with the same error. Each case ran in
 
 | Grid | Fastest CPU float32, ms | GPU float32, ms | GPU speed-up [95%] | GPU copies, ms | First solve in a new process: CPU, GPU, ms |
 |---|---|---|---|---|---|
-| 127² | 1.43 | 9.09 | 0.16 [0.15, 0.16] | 0.87 | 1.6, 124 |
-| 255² | 5.21 | 11.81 | 0.44 [0.39, 0.50] | 0.86 | 5.5, 131 |
-| 511² | 18.58 | 15.88 | 1.17 [1.16, 1.18] | 1.06 | 19, 142 |
-| 1023² | 62.83 | 70.07 | 0.90 [0.89, 0.91] | 3.12 | 75, 187 |
-| 2047² | 316.03 | 284.96 | 1.11 [1.11, 1.11] | 9.65 | 331, 410 |
+| 127² | 1.42 | 9.23 | 0.15 [0.15, 0.16] | 0.79 | 1.56, 125 |
+| 255² | 5.19 | 11.67 | 0.44 [0.40, 0.49] | 0.91 | 5.41, 133 |
+| 511² | 18.57 | 16.12 | 1.15 [1.14, 1.17] | 1.04 | 18.9, 143 |
+| 1023² | 63.24 | 69.76 | 0.91 [0.90, 0.92] | 2.99 | 75.4, 189 |
+| 2047² | 317.33 | 279.73 | 1.13 [1.13, 1.14] | 8.71 | 332, 431 |
 
-GPU times include copies. A second session gave the same speed-ups to within 1%. **Warm-up decides short runs**: from a cold start
-the GPU needs about 4 solves at 2047², and about 47 at 511², before it is ahead. The loss at 1023² repeated and I cannot explain it.
-This target is loose: at 2047² it is about 75 times the grid's own error, so it does not replace the table above.
+GPU times include copies. Four sessions, two on battery and two on mains, agreed to within about 4%. **Warm-up decides short runs**: from a cold start
+the GPU needs about 4 solves at 2047², and about 50 at 511², before it is ahead. The loss at 1023² repeated every time. Part of it is the baseline:
+PyTorch overtakes NumPy on the CPU at that size, and the GPU still beats NumPy there. The rest is unexplained.
+This target is loose: at 2047² it is nearly 80 times the grid's own error, so it does not replace the table above.
 
 The direct solver works only for constant coefficients on a simple box, so it cannot replace multigrid in general. It is included
 because leaving out the strongest baseline would flatter the GPU.
@@ -140,7 +145,7 @@ times as long as the optimised schedule, greedy took 1.25 times, and the optimis
 | Optimised | 0.0% | 29.8% | 98.2% | 0 |
 | Optimised + local search | 0.0% | 1.5% | 25.0% | 0 |
 
-**At 125 kW**, with an invented 700 W accelerator and 400 W CPU, the gain over the best CPU-only fleet was:
+**At 125 kW**, with an invented 700 W accelerator and 400 W CPU, the gain over the CPU-only fleet with the highest steady rate was:
 
 | Accelerator speed-up | All work can use it | 10% stays on CPUs | 50% stays on CPUs |
 |---|---|---|---|
@@ -153,17 +158,19 @@ nothing. The local search did not help at this scale either.
 
 I do not headline gains over greedy. Some are above 200 times, but only because greedy leaves almost no CPUs for CPU-only work.
 
-**Wrong estimates.** With large runtime errors (sigma 0.6), a fixed plan took 14,251 s, and choosing a device as each job came up
-took 11,976 s. With perfect estimates both took 4,800 s. Part of the increase is not a planning failure: this noise also makes the
+That fleet is a strong baseline, not a proven optimum for a finite batch. The 1.75 rule needs many devices and many jobs: with a few
+of each, a slower accelerator can still help by running a job that would otherwise wait.
+
+**Wrong estimates.** With large runtime errors (sigma 0.6), a fixed plan took 14,020 s. Letting devices of one type share a queue
+took 11,171 s. With perfect estimates both took 4,800 s. Part of the increase is not a planning failure: this noise also makes the
 average job about 20% longer.
 
 ## 6. Limitations
 
 * **One small machine with shared memory.** Nothing here predicts a data-centre GPU, which has float64 and its own fast memory.
 * **CUDA is written but untested.** I had no NVIDIA hardware.
-* **Laptop conditions.** The tables come from battery sessions. One repeat on mains power the same day (`results/mains.jsonl`) gave
-  0.17, 0.34, 0.61, 0.87 and 1.02 at full accuracy, and 0.16, 0.45, 1.17, 0.90 and 1.12 in float32 only. The 2047² result at full
-  accuracy was 1.02 [1.01, 1.03] there, still too small to call a useful win. Temperature and clock speed were not recorded.
+* **Laptop conditions.** All sessions ran on one day. Battery and mains gave the same picture. At 2047² and full accuracy the GPU's
+  1.01 to 1.02 is too small to call a useful win. Temperature and clock speed were not recorded.
 * **Power and energy are unavailable.** TDP is a rating, not consumption, and is never converted.
 * **Small, simple physics.** 2D, laminar, uniform grids. Production CFD is 3D and turbulent, on irregular meshes.
 * **Not the fastest possible code.** NumPy and PyTorch, not hand-tuned C++, Metal or CUDA. Better GPU kernels could change section 3.
