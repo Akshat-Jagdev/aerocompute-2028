@@ -47,7 +47,8 @@ def headline(rows):
             return min((r for r in ok if r["n"] == n and r["repeats"] == repeats and rule(r)), key=lambda r: r["median_s"], default=None)
         gpu = best(lambda r: r["backend"] in ("torch-mps", "torch-cuda"))
         cpu = best(lambda r: r["backend"] in ("numpy", "torch-cpu") and r["method"] != "dst")
-        row = {"n": n, "cpu": cpu, "gpu": gpu, "direct": best(lambda r: r["method"] == "dst"), "cg": best(lambda r: r["method"] == "cg")}
+        row = {"n": n, "cpu": cpu, "gpu": gpu, "direct": best(lambda r: r["method"] == "dst"), "cg": best(lambda r: r["method"] == "cg"),
+               "cpu64": best(lambda r: r["method"] == "mg" and r["dtype"] == "float64" and r["backend"] in ("numpy", "torch-cpu"))}
         if gpu and cpu:
             row["gpu_speedup"], row["gpu_speedup_ci"] = ratio_ci(cpu["times_s"], gpu["times_s"])
         out.append(row)
@@ -164,7 +165,7 @@ def markdown(log):
                 [[k, f"{g['median']:.1%}", f"{g['p90']:.1%}", f"{g['max']:.1%}", r["result"]["infeasible"][k]] for k, g in in_policy_order(r["result"]["gap_to_optimum"])]), ""]
     for r in latest(log, "policy-sensitivity")[-1:]:
         out += ["## Hypothetical 125 kW fleet (modelled, invented devices)", "",
-                table(["accelerator speed-up", "CPU-locked work", "gain vs best CPU-only", "accelerator share of TDP", "gap to bound"],
+                table(["accelerator speed-up", "CPU-locked work", "gain vs rate-optimised CPU-only", "accelerator share of TDP", "gap to bound"],
                       [[c["speedup"], f"{c['cpu_locked_share']:.0%}", f"{c['gain_vs_cpu_only']:.2f}x", f"{c['accelerator_tdp_share']:.0%}", f"{c['gap_to_bound']:.1%}"]
                        for c in r["result"]["cells"]]), ""]
     for r in latest(log, "policy-estimate-error")[-1:]:

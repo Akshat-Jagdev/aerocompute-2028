@@ -61,7 +61,7 @@ def show_study(log):
     print("installed hardware fixed: gap to the proven optimum, 100 small random cases")
     for name, g in study.fixed_inventory_gaps(log)["gap_to_optimum"].items():
         print(f"  {name:26s} median {g['median']:.1%}  p90 {g['p90']:.1%}  worst {g['max']:.1%}")
-    print("hypothetical 125 kW fleet: gain over the best CPU-only fleet")
+    print("hypothetical 125 kW fleet: gain over the rate-optimised CPU-only fleet")
     for c in study.sensitivity(log):
         print(f"  speed-up {c['speedup']:5.2f}  CPU-locked {c['cpu_locked_share']:.0%}  gain {c['gain_vs_cpu_only']:.2f}x"
               f"  accelerators use {c['accelerator_tdp_share']:.0%} of TDP  gap to bound {c['gap_to_bound']:.1%}")
