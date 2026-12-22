@@ -1,6 +1,6 @@
 # Generated results
 
-Log: 136 records, head 55aa1ad444ad. Rules label: FIA-2027-F1-SectionF-Iss02-2026-12-10/AppendixF2 (research label, not a compliance claim).
+Log: 148 records, head 9c571c6e9064. Rules label: FIA-2027-F1-SectionF-Iss02-2026-12-10/AppendixF2 (research label, not a compliance claim).
 Independent research prototype on generic equations. Not an FIA tool, no compliance claim.
 
 ## Machine
@@ -12,9 +12,9 @@ Independent research prototype on generic equations. Not an FIA tool, no complia
   "cpu",
   "mps"
  ],
- "git_commit": "4e74e1b",
+ "git_commit": "8ca58a1",
  "git_dirty": false,
- "load_average": 5.048828125,
+ "load_average": 2.59033203125,
  "machine": "arm64",
  "numpy": "2.5.5",
  "platform": "macOS-27.2.1-arm64-arm-64bit",
