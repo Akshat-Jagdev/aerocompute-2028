@@ -3,6 +3,7 @@ import json
 import math
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -187,6 +188,49 @@ def test_cap_is_never_exceeded_and_boundary_is_inclusive():
     assert scheduler.optimise_inventory([CPU, ACC], [SMALL], 499.9)[0]["a"] == 1
 
 
+def test_over_budget_inventory_fails_even_when_every_extra_device_is_idle():
+    one_job = Job("one", 1, 8, {"c": 10})                    # only one CPU can ever be busy
+    assert scheduler.check_inventory([CPU, ACC], {"c": 3, "a": 1}, 550) == 550      # exactly at the cap
+    r = scheduler.schedule_installed([CPU, ACC], {"c": 3, "a": 1}, [one_job], 550)
+    assert r["idle_devices"] == 3 and r["tdp_w"] == 550      # idle devices still use budget
+    for counts in ({"c": 3, "a": 2}, {"c": 1, "a": 2}):      # the busy CPU alone is only 100 W
+        with pytest.raises(scheduler.OverBudget, match="idle devices count"):
+            scheduler.schedule_installed([CPU, ACC], counts, [one_job], 550)
+    with pytest.raises(scheduler.OverBudget):                # 125 kW: 178 x 700 W + 1 x 401 W is 1 W too much
+        scheduler.check_inventory([Device("g", "noncpu", 700, 96, 200), Device("p", "cpu", 401, 64, 1)], {"g": 178, "p": 1}, 125_000)
+    for bad in ({"unlisted": 1}, {"c": 4}, {"c": -1}, {"c": 1.5}):
+        with pytest.raises(ValueError):
+            scheduler.check_inventory([CPU, ACC], bad, 1e6)
+
+
+def test_fixed_inventory_schedule_is_valid_bounded_and_no_worse_than_fifo():
+    import random
+    rng = random.Random(11)
+    for _ in range(8):
+        devices, jobs, cap = study.random_instance(rng)
+        counts = scheduler.select("optimised", devices, jobs, cap)
+        r = scheduler.schedule_installed(devices, counts, jobs, cap)
+        best = scheduler.exact([replace(d, available=counts[d.name]) for d in devices], jobs, cap)["makespan_s"]
+        assert r["counts"] == counts and r["lower_bound_s"] <= best * (1 + 1e-6)
+        assert best * (1 - 1e-6) <= r["optimised_s"] <= r["fifo"]["min_s"] * (1 + 1e-9)
+        times = {j.name: j.runtime_s for j in jobs}
+        slots = [d.name for d in devices for _ in range(counts[d.name])]
+        assert sorted(a["job"] for a in r["assignments"]) == sorted(j.name for j in jobs for _ in range(j.count))
+        for i, name in enumerate(slots):
+            end = 0.0
+            for a in sorted((a for a in r["assignments"] if a["slot"] == i), key=lambda a: a["start_s"]):
+                assert a["device"] == name and a["start_s"] >= end - 1e-9
+                assert a["end_s"] - a["start_s"] == pytest.approx(times[a["job"]][name])
+                end = a["end_s"]
+
+
+@pytest.mark.parametrize("scale", [1e-3, 1500, 1e6])
+def test_plan_and_bound_do_not_depend_on_the_time_unit(scale):
+    devices, jobs, cap, y = scheduler.load(json.loads((ROOT / "configs" / "demo_400w.json").read_text()))
+    slow = [replace(j, runtime_s={d: t * scale for d, t in j.runtime_s.items()}) for j in jobs]
+    assert scheduler.lower_bound(devices, slow, cap, y) == pytest.approx(scale * scheduler.lower_bound(devices, jobs, cap, y), rel=1e-6)
+
+
 def test_y_factor_weights_non_cpu_only():
     counts = {"c": 1, "a": 1}
     assert scheduler.weighted_tdp([CPU, ACC], counts, y=2.0) == 600
@@ -316,6 +360,53 @@ def test_failures_are_recorded_and_exported(tmp_path):
     assert json.loads((out / "manifest.json").read_text())["failed_records"] == 1
 
 
+def fake_run(log, backend, repeats, seconds):
+    params = {"test": "matched", "method": "mg", "backend": backend, "n": 31, "dtype": "float32", "repeats": repeats}
+    records.append(log, "benchmark", params, bench.stats([seconds] * repeats) | {"repeats": repeats}, env={})
+
+
+def test_rerun_counts_as_newest(tmp_path):
+    log = tmp_path / "l.jsonl"
+    for i, v in ((1, "old"), (2, "other"), (1, "new")):
+        records.append(log, "k", {"i": i}, v, env={})
+    assert [r["result"] for r in report.latest(log, "k")] == ["other", "new"]
+
+
+def test_headline_ignores_quick_trials(tmp_path):
+    log = tmp_path / "l.jsonl"
+    fake_run(log, "numpy", 15, 2.0)
+    fake_run(log, "torch-mps", 15, 4.0)
+    fake_run(log, "torch-mps", 3, 1.0)                       # a lucky short trial must not become the headline
+    head = report.headline(report.benchmark_rows(log))[0]
+    assert head["gpu"]["repeats"] == head["cpu"]["repeats"] == 15 and head["gpu_speedup"] == 0.5
+
+
+def test_crashed_command_is_recorded_and_still_raises(tmp_path, monkeypatch):
+    from aerocompute import __main__ as cli
+
+    def boom(*_a, **_k):
+        raise RuntimeError("out of memory")
+
+    for command, target, name in (("live", cli.live, "run"), ("profile", bench, "run_profile"), ("kernel", bench, "run_kernel"), ("cavity", bench, "cavity_study")):
+        log = tmp_path / f"{command}.jsonl"
+        monkeypatch.setattr(target, name, boom)
+        with pytest.raises(RuntimeError, match="out of memory"):
+            cli.main(["--log", str(log), command])
+        last = records.read(log)[-1]
+        assert last["status"] == "failed" and last["params"]["cmd"] == command and "out of memory" in last["error"]
+        report.export(log, tmp_path / command)
+
+
+@pytest.mark.skipif(not GPUS, reason="no GPU")
+def test_float32_comparison_meets_one_target_on_every_backend(tmp_path):
+    log = tmp_path / "l.jsonl"
+    bench.run_float32(log, (63,), launches=1, repeats=2)
+    r = records.read(log)[-1]
+    assert r["status"] == "ok" and {x["backend"] for x in r["result"]["rows"]} == set(bench.available_backends())
+    assert all(0 < x["error"] <= bench.TARGET and x["copy_s"] > 0 for x in r["result"]["rows"])
+    assert "Float32 on CPU against float32 on GPU" in (report.export(log, tmp_path / "o") / "report.md").read_text()
+
+
 def test_cli_smoke(tmp_path):
     def run(*args):
         return subprocess.run([sys.executable, "-m", "aerocompute", "--log", str(tmp_path / "l.jsonl"), *args],
@@ -325,12 +416,26 @@ def test_cli_smoke(tmp_path):
     assert run("bench", "--sizes", "31", "--repeats", "1").returncode == 0
     assert run("converge").returncode == 0
     assert run("schedule", "configs/demo_400w.json").returncode == 0
+    assert run("dispatch", "configs/demo_400w.json", "--installed", "demo-cpu-a=2").returncode == 0
+    refused = run("dispatch", "configs/demo_400w.json", "--installed", "demo-cpu-a=2", "demo-cpu-b=1")   # 425 W
+    assert refused.returncode != 0 and "idle devices count" in refused.stderr
     assert run("report", "--out", str(tmp_path / "r")).returncode == 0
     assert run("verify").returncode == 0
     assert run("schedule", "tests/no_such_file.json").returncode != 0
 
 
 # ---- dashboard ----
+def test_dashboard_shows_a_failed_run_without_an_error_ratio(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    oom = dict.fromkeys([*report.COLUMNS, "times_s"]) | {"test": "matched", "method": "mg-refined", "dtype": "float32", "backend": "torch-cuda",
+                                                         "n": 2047, "status": "failed", "error": "CUDA out of memory"}
+    real = report.benchmark_rows
+    monkeypatch.setattr(report, "benchmark_rows", lambda log: [*real(log), oom])
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+    assert not app.exception
+    assert any("reason" in d.value and "CUDA out of memory" in list(d.value["reason"]) for d in app.dataframe)
+
+
 def test_dashboard_renders_and_survives_an_impossible_budget():
     from streamlit.testing.v1 import AppTest
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
