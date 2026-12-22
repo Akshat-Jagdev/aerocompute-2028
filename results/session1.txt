@@ -1,0 +1,87 @@
+### converge  16:03:30 Now drawing from 'Battery Power'
+n=  15  V-cycles=  1  L2=1.296e-02  order=None
+n=  31  V-cycles=  1  L2=3.104e-03  order=2.062
+n=  63  V-cycles= 12  L2=7.617e-04  order=2.027
+n= 127  V-cycles= 13  L2=1.888e-04  order=2.012
+n= 255  V-cycles= 13  L2=4.701e-05  order=2.006
+### cavity  16:03:32 Now drawing from 'Battery Power'
+Re=100 cells=  32 u_min=-0.20416 v_max=0.16833 v_min=-0.23836 max diff to Ghia u 0.0089 v 0.0073 steady=True
+Re=100 cells=  64 u_min=-0.21163 v_max=0.17681 v_min=-0.25001 max diff to Ghia u 0.0023 v 0.0059 steady=True
+Re=100 cells= 128 u_min=-0.21345 v_max=0.17889 v_min=-0.25287 max diff to Ghia u 0.0043 v 0.0084 steady=True
+  u_min   order 2.04  extrapolated -0.21403  GCI 0.34%  spectral -0.21404
+  v_max   order 2.03  extrapolated 0.17957  GCI 0.47%  spectral 0.17957
+  v_min   order 2.03  extrapolated -0.25379  GCI 0.46%  spectral -0.25380
+  psi_min order 1.96  extrapolated -0.10353  GCI 0.25%
+Re=400 cells=  32 u_min=-0.26123 v_max=0.22629 v_min=-0.34732 max diff to Ghia u 0.0965 v 0.1080 steady=True
+Re=400 cells=  64 u_min=-0.31152 v_max=0.28459 v_min=-0.42853 max diff to Ghia u 0.0238 v 0.0214 steady=True
+Re=400 cells= 128 u_min=-0.32446 v_max=0.29908 v_min=-0.44778 max diff to Ghia u 0.0053 v 0.0035 steady=True
+  u_min   order 1.96  extrapolated -0.32895  GCI 1.73%
+  v_max   order 2.01  extrapolated 0.30387  GCI 2.00%
+  v_min   order 2.08  extrapolated -0.45376  GCI 1.67%
+  psi_min order 2.01  extrapolated -0.11401  GCI 1.37%
+### study  16:03:43 Now drawing from 'Battery Power'
+gap to the proven optimum, 100 small random cases
+  cpu-only                   median 42.1%  p90 135.2%  worst 334.7%  infeasible 0
+  fifo                       median 94.1%  p90 308.8%  worst 522.9%  infeasible 5
+  greedy                     median 31.3%  p90 113.0%  worst 281.2%  infeasible 5
+  optimised inventory, fifo  median 58.2%  p90 200.0%  worst 556.6%  infeasible 0
+  greedy inventory, lpt      median 21.9%  p90 109.6%  worst 281.2%  infeasible 5
+  optimised                  median 0.0%  p90 29.8%  worst 98.2%  infeasible 0
+  optimised + local search   median 0.0%  p90 1.5%  worst 25.0%  infeasible 0
+hypothetical 125 kW fleet: gain over the best CPU-only fleet
+  speed-up  1.00  CPU-locked 0%  gain 1.00x  accelerators use 0% of TDP  gap to bound 6.6%
+  speed-up  1.00  CPU-locked 10%  gain 1.00x  accelerators use 0% of TDP  gap to bound 6.6%
+  speed-up  1.00  CPU-locked 25%  gain 1.00x  accelerators use 0% of TDP  gap to bound 6.6%
+  speed-up  1.00  CPU-locked 50%  gain 1.00x  accelerators use 0% of TDP  gap to bound 6.6%
+  speed-up  1.50  CPU-locked 0%  gain 1.00x  accelerators use 0% of TDP  gap to bound 6.6%
+  speed-up  1.50  CPU-locked 10%  gain 1.00x  accelerators use 0% of TDP  gap to bound 6.6%
+  speed-up  1.50  CPU-locked 25%  gain 1.00x  accelerators use 0% of TDP  gap to bound 6.6%
+  speed-up  1.50  CPU-locked 50%  gain 1.00x  accelerators use 0% of TDP  gap to bound 6.6%
+  speed-up  1.75  CPU-locked 0%  gain 1.03x  accelerators use 100% of TDP  gap to bound 3.4%
+  speed-up  1.75  CPU-locked 10%  gain 1.00x  accelerators use 0% of TDP  gap to bound 6.7%
+  speed-up  1.75  CPU-locked 25%  gain 1.00x  accelerators use 0% of TDP  gap to bound 6.7%
+  speed-up  1.75  CPU-locked 50%  gain 1.00x  accelerators use 0% of TDP  gap to bound 6.7%
+  speed-up  2.00  CPU-locked 0%  gain 1.18x  accelerators use 100% of TDP  gap to bound 3.3%
+  speed-up  2.00  CPU-locked 10%  gain 1.08x  accelerators use 88% of TDP  gap to bound 10.5%
+  speed-up  2.00  CPU-locked 25%  gain 1.00x  accelerators use 72% of TDP  gap to bound 17.7%
+  speed-up  2.00  CPU-locked 50%  gain 1.00x  accelerators use 46% of TDP  gap to bound 13.9%
+  speed-up  3.00  CPU-locked 0%  gain 1.77x  accelerators use 100% of TDP  gap to bound 3.2%
+  speed-up  3.00  CPU-locked 10%  gain 1.62x  accelerators use 84% of TDP  gap to bound 5.3%
+  speed-up  3.00  CPU-locked 25%  gain 1.44x  accelerators use 63% of TDP  gap to bound 7.3%
+  speed-up  3.00  CPU-locked 50%  gain 1.30x  accelerators use 37% of TDP  gap to bound 3.7%
+  speed-up  5.00  CPU-locked 0%  gain 2.95x  accelerators use 100% of TDP  gap to bound 3.2%
+  speed-up  5.00  CPU-locked 10%  gain 2.17x  accelerators use 76% of TDP  gap to bound 18.5%
+  speed-up  5.00  CPU-locked 25%  gain 1.86x  accelerators use 51% of TDP  gap to bound 12.0%
+  speed-up  5.00  CPU-locked 50%  gain 1.44x  accelerators use 26% of TDP  gap to bound 9.4%
+  speed-up 10.00  CPU-locked 0%  gain 5.91x  accelerators use 100% of TDP  gap to bound 3.1%
+  speed-up 10.00  CPU-locked 10%  gain 3.25x  accelerators use 61% of TDP  gap to bound 0.0%
+  speed-up 10.00  CPU-locked 25%  gain 2.60x  accelerators use 34% of TDP  gap to bound 7.3%
+  speed-up 10.00  CPU-locked 50%  gain 1.62x  accelerators use 15% of TDP  gap to bound 11.6%
+runtime estimates wrong by lognormal noise: median makespan, s
+  sigma 0.0  static 4,800  dynamic 4,800  fifo static 6,600
+  sigma 0.1  static 5,167  dynamic 4,515  fifo static 7,140
+  sigma 0.3  static 6,714  dynamic 5,364  fifo static 9,111
+  sigma 0.6  static 13,425  dynamic 11,991  fifo static 15,760
+### schedule configs/demo_400w.json  16:04:06 Now drawing from 'Battery Power'
+Small demo cap (hypothetical devices, made-up runtime estimates)
+cap 0.4 kW rated TDP. MODELLED from runtime estimates and rated TDP; not measured.
+no schedule within the cap can beat 618 s
+  cpu-only                          640 s  (+3.6%)  0.38 kW  {'demo-cpu-a': 1, 'demo-cpu-b': 3}
+  fifo                       infeasible: greedy selection cannot cover 'big-memory' within the cap
+  greedy                     infeasible: greedy selection cannot cover 'big-memory' within the cap
+  optimised inventory, fifo         830 s  (+34.4%)  0.38 kW  {'demo-cpu-a': 1, 'demo-cpu-b': 3}
+  greedy inventory, lpt      infeasible: greedy selection cannot cover 'big-memory' within the cap
+  optimised                         640 s  (+3.6%)  0.38 kW  {'demo-cpu-a': 1, 'demo-cpu-b': 3}
+  optimised + local search          640 s  (+3.6%)  0.38 kW  {'demo-cpu-a': 1, 'demo-cpu-b': 3}
+### schedule configs/illustrative_125kw.json  16:04:07 Now drawing from 'Battery Power'
+Illustrative 125 kW scenario (hypothetical hardware, NOT the FIA TDP list)
+cap 125 kW rated TDP. MODELLED from runtime estimates and rated TDP; not measured.
+no schedule within the cap can beat 3,600 s
+  cpu-only                        3,600 s  (+0.0%)  124.64 kW  {'hypo-cpu-96c': 299, 'hypo-cpu-64c': 18}
+  fifo                           18,900 s  (+425.0%)  124.80 kW  {'hypo-cpu-96c': 32, 'hypo-acc': 160}
+  greedy                         18,000 s  (+400.0%)  124.80 kW  {'hypo-cpu-96c': 32, 'hypo-acc': 160}
+  optimised inventory, fifo       5,400 s  (+50.0%)  125.00 kW  {'hypo-cpu-96c': 225, 'hypo-acc': 50}
+  greedy inventory, lpt          18,000 s  (+400.0%)  124.80 kW  {'hypo-cpu-96c': 32, 'hypo-acc': 160}
+  optimised                       3,600 s  (+0.0%)  125.00 kW  {'hypo-cpu-96c': 225, 'hypo-acc': 50}
+  optimised + local search        3,600 s  (+0.0%)  125.00 kW  {'hypo-cpu-96c': 225, 'hypo-acc': 50}
+### bench  16:04:08 Now drawing from 'Battery Power'
