@@ -1,6 +1,6 @@
 # Technical report
 
-AeroCompute 2028 · 22 December 2026 · measured on one Apple M1 MacBook Air (8 GB, 7-core GPU), on battery power
+AeroCompute 2028 · 22 December 2026 · measured on one Apple M1 MacBook Air (8 GB, 7-core GPU), on battery power, then repeated on mains
 
 ## Summary
 
@@ -161,7 +161,9 @@ average job about 20% longer.
 
 * **One small machine with shared memory.** Nothing here predicts a data-centre GPU, which has float64 and its own fast memory.
 * **CUDA is written but untested.** I had no NVIDIA hardware.
-* **Laptop conditions.** Both sessions ran on battery on the same day. Temperature and clock speed were not recorded.
+* **Laptop conditions.** The tables come from battery sessions. One repeat on mains power the same day (`results/mains.jsonl`) gave
+  0.17, 0.34, 0.61, 0.87 and 1.02 at full accuracy, and 0.16, 0.45, 1.17, 0.90 and 1.12 in float32 only. The 2047² result at full
+  accuracy was 1.02 [1.01, 1.03] there, still too small to call a useful win. Temperature and clock speed were not recorded.
 * **Power and energy are unavailable.** TDP is a rating, not consumption, and is never converted.
 * **Small, simple physics.** 2D, laminar, uniform grids. Production CFD is 3D and turbulent, on irregular meshes.
 * **Not the fastest possible code.** NumPy and PyTorch, not hand-tuned C++, Metal or CUDA. Better GPU kernels could change section 3.
