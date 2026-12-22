@@ -27,7 +27,7 @@ uv pip install -r requirements.lock          # exact versions used for the resul
 .venv/bin/streamlit run app.py               # dashboard on the included results
 ```
 
-Reproduce the experiments (about 8 minutes on an M1). Use a new log so the published one stays intact:
+Reproduce the experiments (about 10 minutes on an M1). Use a new log so the published one stays intact:
 
 ```bash
 L="--log results/mine.jsonl"
@@ -36,6 +36,8 @@ L="--log results/mine.jsonl"
 .venv/bin/python -m aerocompute $L cavity      # flow solver against published values
 .venv/bin/python -m aerocompute $L study       # scheduling experiments (modelled)
 .venv/bin/python -m aerocompute $L schedule configs/illustrative_125kw.json
+.venv/bin/python -m aerocompute $L dispatch configs/illustrative_125kw.json --installed hypo-cpu-96c=200 hypo-acc=64   # hardware fixed
+.venv/bin/python -m aerocompute $L float32     # CPU and GPU, both float32, float64 reference
 .venv/bin/python -m aerocompute $L bench       # time to equal accuracy, CPU and GPU
 .venv/bin/python -m aerocompute $L kernel      # raw stencil rate, cavity per backend
 .venv/bin/python -m aerocompute $L profile     # where a multigrid cycle spends its time
