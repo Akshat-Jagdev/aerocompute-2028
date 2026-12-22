@@ -1,0 +1,58 @@
+{
+ "title": "Small demo cap (hypothetical devices, made-up runtime estimates)",
+ "cap_w": 400,
+ "y": 1.0,
+ "devices": [
+  {
+   "name": "demo-cpu-a",
+   "kind": "cpu",
+   "tdp_w": 180,
+   "mem_gb": 128,
+   "available": 2
+  },
+  {
+   "name": "demo-cpu-b",
+   "kind": "cpu",
+   "tdp_w": 65,
+   "mem_gb": 32,
+   "available": 4
+  },
+  {
+   "name": "demo-acc",
+   "kind": "noncpu",
+   "tdp_w": 250,
+   "mem_gb": 24,
+   "available": 2
+  }
+ ],
+ "jobs": [
+  {
+   "name": "poisson-small",
+   "count": 12,
+   "mem_gb": 4,
+   "runtime_s": {
+    "demo-cpu-a": 30,
+    "demo-cpu-b": 70,
+    "demo-acc": 6
+   }
+  },
+  {
+   "name": "poisson-large",
+   "count": 4,
+   "mem_gb": 20,
+   "runtime_s": {
+    "demo-cpu-a": 200,
+    "demo-cpu-b": 480,
+    "demo-acc": 35
+   }
+  },
+  {
+   "name": "big-memory",
+   "count": 2,
+   "mem_gb": 64,
+   "runtime_s": {
+    "demo-cpu-a": 120
+   }
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+{
+ "title": "Illustrative 125 kW scenario (hypothetical hardware, NOT the FIA TDP list)",
+ "cap_w": 125000,
+ "y": 1.0,
+ "devices": [
+  {
+   "name": "hypo-cpu-96c",
+   "kind": "cpu",
+   "tdp_w": 400,
+   "mem_gb": 768,
+   "available": 300
+  },
+  {
+   "name": "hypo-cpu-64c",
+   "kind": "cpu",
+   "tdp_w": 280,
+   "mem_gb": 512,
+   "available": 300
+  },
+  {
+   "name": "hypo-acc",
+   "kind": "noncpu",
+   "tdp_w": 700,
+   "mem_gb": 96,
+   "available": 160
+  }
+ ],
+ "jobs": [
+  {
+   "name": "batch-small",
+   "count": 600,
+   "mem_gb": 60,
+   "runtime_s": {
+    "hypo-cpu-96c": 900,
+    "hypo-cpu-64c": 1350,
+    "hypo-acc": 200
+   }
+  },
+  {
+   "name": "batch-large",
+   "count": 150,
+   "mem_gb": 300,
+   "runtime_s": {
+    "hypo-cpu-96c": 3600,
+    "hypo-cpu-64c": 5400
+   }
+  }
+ ]
+}
