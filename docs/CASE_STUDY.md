@@ -26,13 +26,13 @@ much budget as a busy one, so choosing hardware becomes an engineering decision 
 |---|---|
 | Is the flow solver right? | Extrapolated peak velocities agree with a published spectral solution to within 0.00001 at Re = 100 |
 | Did the GPU win at equal accuracy? | **No.** Slower up to 1023², tied at 2047² (1.01 times) |
-| And in single precision only? | Mixed. At a looser shared target the GPU won slightly at 511² (1.17 times) and 2047² (1.11 times), and lost at 127², 255² and 1023². A cold start cancels the win for short runs |
-| What did help? | The algorithm: multigrid was 39 times faster than conjugate gradient on the same CPU at 255² |
-| Is single precision enough? | Not from 511² upwards, unless corrected with double-precision residuals |
+| And in single precision only? | Mixed. At a looser shared target the GPU won slightly at 511² (1.15 times) and 2047² (1.13 times), and lost at 127², 255² and 1023². A cold start cancels the win for short runs |
+| What did help? | The algorithm: multigrid was 21 times faster than conjugate gradient on the same CPU at 255², both in double precision |
+| Is single precision enough? | Not at 1023² or 2047², and only just at 511², unless corrected with double-precision residuals |
 | Did the schedules run as planned? | Not when planned from jobs timed alone: they took 2.2 to 2.9 times longer. Timing jobs under load cut the error to 3 to 17% |
 | Did adding the GPU to the CPU speed up the batch? | No measurable benefit |
 
-In a separate **model with invented hardware**, a 700 W accelerator had to be more than 1.75 times faster than a 400 W CPU to be worth
+In a separate **model of a large fleet with invented hardware**, a 700 W accelerator had to be more than 1.75 times faster than a 400 W CPU to be worth
 installing. With a tenfold speed-up, keeping 10% of the work on CPUs cut the gain from 5.9 to 3.3 times.
 
 ## What I learned
@@ -41,7 +41,7 @@ installing. With a tenfold speed-up, keeping 10% of the work on CPUs cut the gai
 2. Try a better algorithm before better hardware.
 3. Time jobs under realistic load. My first schedules looked excellent on paper and were wrong by almost three times.
 4. A strong baseline protects you from yourself. My optimiser "beat" a greedy rule by more than 200 times in some cases, which only
-   showed that the greedy rule was poor. Against the best CPU-only fleet, the gain was sometimes zero.
+   showed that the greedy rule was poor. Against a well-chosen CPU-only fleet, the gain was sometimes zero.
 
 ## Who did what
 
