@@ -1,47 +1,118 @@
-"""Turn the experiment log into Markdown, CSV and JSON."""
+"""Turn the experiment log into tables. Everything printed here is read from the log, never typed in."""
 import csv
 import json
 from pathlib import Path
 
 from . import records
+from .bench import ratio_ci
 
-COLUMNS = ["time_utc", "test", "backend", "dtype", "n", "status", "median_s", "min_s", "max_s", "stdev_s",
-           "mlups", "iterations", "l2_error", "rel_residual", "max_abs_diff_vs_numpy", "error"]
+COLUMNS = ["time_utc", "git_commit", "test", "method", "backend", "dtype", "n", "status", "median_s", "ci_low_s", "ci_high_s",
+           "min_s", "max_s", "stdev_s", "repeats", "iterations", "tol", "error_ratio", "l2_error", "rel_residual",
+           "cold_first_call_s", "transfer_round_trip_s", "device_allocated_bytes", "mlups", "error"]
 
 
-def latest_benchmarks(log):
-    """Newest record per (test, backend, dtype, n)."""
-    latest = {}
+def latest(log, kind):
+    """Newest record of each parameter set of one kind, in log order."""
+    out = {}
     for r in records.read(log):
-        if r["kind"] == "benchmark":
-            p = r["params"]
-            latest[(p["test"], p["n"], p["dtype"], p["backend"])] = r
+        if r["kind"] == kind:
+            out[r["params_hash"]] = r
+    return list(out.values())
+
+
+def benchmark_rows(log):
     rows = []
-    for key in sorted(latest):
-        r = latest[key]
-        res = r["result"] or {}
-        row = {c: res.get(c, r["params"].get(c, "")) for c in COLUMNS}
-        row.update(time_utc=r["time_utc"], status=r["status"], error=r["error"] or "",
-                   rel_residual=res.get("rel_residual", res.get("rel_residual_true_f64", "")),
-                   iterations=res.get("iterations", r["params"].get("iterations", "")))
+    for r in latest(log, "benchmark"):
+        p, res = r["params"], r["result"] or {}
+        lo, hi = res.get("median_ci95_s") or (None, None)
+        row = {c: res.get(c, p.get(c)) for c in COLUMNS}
+        row.update(time_utc=r["time_utc"], git_commit=r["environment"].get("git_commit"), status=r["status"],
+                   error=r["error"], ci_low_s=lo, ci_high_s=hi, times_s=res.get("times_s"))
         rows.append(row)
-    return rows
+    return sorted(rows, key=lambda x: (x["test"], x["n"], x["median_s"] or 1e9))
 
 
-def markdown_table(rows):
-    def fmt(v):
-        return f"{v:.3g}" if isinstance(v, float) else str(v)
+def headline(rows):
+    """Per grid size: best iterative CPU run, best GPU run, and the ratio with its uncertainty."""
+    out = []
+    ok = [r for r in rows if r["test"] == "matched" and r["status"] == "ok"]
+    for n in sorted({r["n"] for r in ok}):
+        def best(rule):
+            return min((r for r in ok if r["n"] == n and rule(r)), key=lambda r: r["median_s"], default=None)
+        gpu = best(lambda r: r["backend"] in ("torch-mps", "torch-cuda"))
+        cpu = best(lambda r: r["backend"] in ("numpy", "torch-cpu") and r["method"] != "dst")
+        row = {"n": n, "cpu": cpu, "gpu": gpu, "direct": best(lambda r: r["method"] == "dst"), "cg": best(lambda r: r["method"] == "cg")}
+        if gpu and cpu:
+            row["gpu_speedup"], row["gpu_speedup_ci"] = ratio_ci(cpu["times_s"], gpu["times_s"])
+        out.append(row)
+    return out
 
-    out = ["| test | n | dtype | backend | median ms | min-max ms | MLUPS | iterations | L2 error | diff vs NumPy |",
-           "|---|---|---|---|---|---|---|---|---|---|"]
-    for r in rows:
-        if r["status"] != "ok":
-            out.append(f"| {r['test']} | {r['n']} | {r['dtype']} | {r['backend']} | not run: {r['error']} | | | | | |")
-            continue
-        out.append("| " + " | ".join([
-            r["test"], str(r["n"]), r["dtype"], r["backend"], f"{r['median_s']*1e3:.2f}",
-            f"{r['min_s']*1e3:.2f}-{r['max_s']*1e3:.2f}", fmt(round(r["mlups"])) if r["mlups"] != "" else "",
-            str(r["iterations"]), fmt(r["l2_error"]), fmt(r["max_abs_diff_vs_numpy"])]) + " |")
+
+def table(header, rows):
+    return "\n".join(["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+                     + ["| " + " | ".join("" if v is None else str(v) for v in r) + " |" for r in rows])
+
+
+def ms(x):
+    return None if x is None else f"{x * 1e3:.2f}"
+
+
+def markdown(log):
+    _, message = records.verify(log)
+    rows, out = benchmark_rows(log), []
+    everything = records.read(log)
+    env = everything[-1]["environment"] if everything else {}
+    out += ["# Generated results", "", f"Log: {message}. Rules label: {records.RULES}.",
+            "Independent research prototype on generic equations. Not an FIA tool, no compliance claim.", "",
+            "## Machine", "```json", json.dumps(env, indent=1), "```", ""]
+    name = lambda r: r and f"{r['method']} {r['dtype']} {r['backend']}"
+    head = headline(rows)
+    if head:
+        out += ["## GPU against CPU at equal accuracy (measured)", "",
+                table(["n", "best iterative CPU", "ms", "best GPU", "ms", "GPU speed-up [95% CI]", "direct DST on CPU, ms"],
+                      [[h["n"], name(h["cpu"]), ms(h["cpu"]["median_s"]), name(h["gpu"]), h["gpu"] and ms(h["gpu"]["median_s"]),
+                        h.get("gpu_speedup") and f"{h['gpu_speedup']:.2f} [{h['gpu_speedup_ci'][0]:.2f}, {h['gpu_speedup_ci'][1]:.2f}]",
+                        h["direct"] and ms(h["direct"]["median_s"])] for h in head]), ""]
+    for test, title in (("matched", "All matched-accuracy runs (measured)"), ("kernel", "Raw stencil kernel, float32 (measured; not a time to solution)"),
+                        ("cavity", "Cavity flow per backend (measured)")):
+        sel = [r for r in rows if r["test"] == test]
+        if sel:
+            out += [f"## {title}", "", table(["n", "method", "dtype", "backend", "median ms", "95% CI ms", "iterations", "error / discretisation error", "Mpoints/s", "status"],
+                    [[r["n"], r["method"], r["dtype"], r["backend"], ms(r["median_s"]), r["ci_low_s"] and f"{ms(r['ci_low_s'])} to {ms(r['ci_high_s'])}",
+                      r["iterations"], r["error_ratio"] and f"{r['error_ratio']:.3f}", r["mlups"] and round(r["mlups"]),
+                      r["status"] if r["status"] == "ok" else f"FAILED: {r['error']}"] for r in sel]), ""]
+    for r in latest(log, "convergence")[-1:]:
+        out += ["## Poisson grid convergence (measured)", "", table(["n", "V-cycles", "L2 error", "observed order"],
+                [[g["n"], g["iterations"], f"{g['l2_error']:.3e}", g["order"] and f"{g['order']:.3f}"] for g in r["result"]["grids"]]), ""]
+    for r in latest(log, "cavity"):
+        ref = r["result"]["spectral_reference"] or {}
+        keys = ("u_min", "v_max", "v_min", "psi_min")
+        gc = r["result"]["grid_convergence"]
+        out += [f"## Cavity flow, Re = {r['params']['re']} (measured, status {r['status']})", "",
+                table(["cells", *keys, "max diff to Ghia u", "v"], [[g["cells"], *(f"{g[k]:.5f}" for k in keys), f"{g['u_max_diff']:.4f}", f"{g['v_max_diff']:.4f}"] for g in r["result"]["grids"]]
+                      + [["extrapolated", *(gc[k]["extrapolated"] and f"{gc[k]['extrapolated']:.5f}" for k in keys), "", ""],
+                         ["observed order", *(gc[k]["order"] and f"{gc[k]['order']:.2f}" for k in keys), "", ""],
+                         ["spectral reference", *(ref.get(k) for k in keys), "", ""]]), ""]
+    for r in latest(log, "live-schedule")[-1:]:
+        if r["status"] == "ok":
+            out += ["## Real schedules on this machine (measured)", "",
+                    table(["plan", "predicted s", "measured s", "min to max s", "measured / predicted"],
+                          [[k, f"{p['predicted_s']:.2f}", f"{p['median_s']:.2f}", f"{p['min_s']:.2f} to {p['max_s']:.2f}", f"{p['measured_over_predicted']:.2f}"]
+                           for k, p in r["result"]["policies"].items()]), "",
+                    table(["n", *(f"{k} worker(s)" for k in range(1, r["params"]["cpu_workers"] + 1))],
+                          [[n, *(f"{x / t[0]:.2f}x" for x in t)] for n, t in r["result"]["job_time_by_active_cpu_workers_s"].items()]),
+                    "", "Second table: time per job relative to one CPU worker.", ""]
+    for r in latest(log, "policy-exact")[-1:]:
+        out += ["## Gap to the proven optimum, small random cases (modelled)", "", table(["policy", "median", "p90", "worst", "infeasible"],
+                [[k, f"{g['median']:.1%}", f"{g['p90']:.1%}", f"{g['max']:.1%}", r["result"]["infeasible"][k]] for k, g in r["result"]["gap_to_optimum"].items()]), ""]
+    for r in latest(log, "policy-sensitivity")[-1:]:
+        out += ["## Hypothetical 125 kW fleet (modelled, invented devices)", "",
+                table(["accelerator speed-up", "CPU-locked work", "gain vs best CPU-only", "accelerator share of TDP", "gap to bound"],
+                      [[c["speedup"], f"{c['cpu_locked_share']:.0%}", f"{c['gain_vs_cpu_only']:.2f}x", f"{c['accelerator_tdp_share']:.0%}", f"{c['gap_to_bound']:.1%}"]
+                       for c in r["result"]["cells"]]), ""]
+    for r in latest(log, "policy-estimate-error")[-1:]:
+        out += ["## Wrong runtime estimates (modelled)", "", table(["noise sigma", "static plan, s", "dynamic dispatch, s", "FIFO plan, s"],
+                [[x["sigma"], *(f"{x[k]['median']:,.0f}" for k in ("static", "dynamic", "fifo static"))] for x in r["result"]["rows"]]), ""]
     return "\n".join(out)
 
 
@@ -51,22 +122,14 @@ def export(log, outdir):
         raise RuntimeError(f"log failed verification: {message}")
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
-    rows = latest_benchmarks(log)
     with open(out / "benchmarks.csv", "w", newline="") as fh:
         w = csv.DictWriter(fh, COLUMNS, extrasaction="ignore")
         w.writeheader()
-        w.writerows(rows)
-    everything = records.read(log)
-    (out / "records.json").write_text(json.dumps(everything, indent=1))
-    env = everything[-1]["environment"] if everything else {}
-    conv = [r for r in everything if r["kind"] == "convergence"]
-    text = ["# AeroCompute 2028: generated report", "", f"Log check: {message}.  Rules label: {records.RULES}.",
-            "Independent demonstration on generic equations. Not an FIA tool, no compliance claim.", "",
-            "## Machine", "```json", json.dumps(env, indent=1), "```", "", "## Measured benchmarks (latest run of each)",
-            markdown_table(rows), ""]
-    if conv:
-        text += ["## Grid convergence (float64, CG to 1e-12)", "| n | iterations | L2 error | observed order |", "|---|---|---|---|"]
-        text += [f"| {c['n']} | {c['iterations']} | {c['l2_error']:.3e} | {'' if c['order'] is None else round(c['order'], 3)} |"
-                 for c in conv[-1]["result"]]
-    (out / "report.md").write_text("\n".join(text) + "\n")
+        w.writerows(benchmark_rows(log))
+    (out / "report.md").write_text(markdown(log) + "\n")
+    commits = sorted({r["environment"].get("git_commit") or "none" for r in records.read(log)})
+    (out / "manifest.json").write_text(json.dumps({
+        "log": Path(log).name, "records": len(records.read(log)), "head_hash": records.head(log), "code_commits": commits,
+        "any_run_on_modified_code": any(r["environment"].get("git_dirty") for r in records.read(log)),
+        "failed_records": sum(r["status"] == "failed" for r in records.read(log)), "environment": records.environment()}, indent=1))
     return out
