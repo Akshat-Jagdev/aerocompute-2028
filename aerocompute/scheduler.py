@@ -11,6 +11,7 @@ hardware nominations change rarely (F4.9.5: at most one change per three months)
   dispatch   fifo = arrival order, first free device that can run it; greedy = arrival order, earliest finish;
              lpt = longest first, earliest finish
 """
+import math
 import random
 from dataclasses import dataclass, replace
 
@@ -29,7 +30,7 @@ class Device:
     def __post_init__(self):
         if self.kind not in ("cpu", "noncpu"):
             raise ValueError("kind must be 'cpu' or 'noncpu'")
-        if not (self.tdp_w > 0 and self.mem_gb > 0) or self.available < 0 or int(self.available) != self.available:
+        if not (0 < self.tdp_w < math.inf and self.mem_gb > 0) or self.available < 0 or int(self.available) != self.available:
             raise ValueError(f"{self.name}: tdp_w, mem_gb > 0 and available a non-negative integer")
 
 
@@ -43,8 +44,8 @@ class Job:
     def __post_init__(self):
         if self.count < 1 or int(self.count) != self.count or not self.mem_gb >= 0:
             raise ValueError(f"{self.name}: count >= 1 integer, mem_gb >= 0")
-        if not self.runtime_s or any(not t > 0 for t in self.runtime_s.values()):
-            raise ValueError(f"{self.name}: runtimes must be positive")
+        if not self.runtime_s or any(not 0 < t < math.inf for t in self.runtime_s.values()):
+            raise ValueError(f"{self.name}: runtimes must be positive and finite")
 
 
 class Infeasible(ValueError):
@@ -60,6 +61,8 @@ def eligible(job, dev):
 
 
 def weighted_tdp(devices, counts, y=1.0):
+    if not 0 <= y < math.inf:                    # a negative or NaN weight would let any inventory through
+        raise ValueError("y must be a finite number >= 0")
     return sum(d.tdp_w * counts.get(d.name, 0) * (1.0 if d.kind == "cpu" else y) for d in devices)
 
 
@@ -68,8 +71,8 @@ def check_inventory(devices, counts, cap_w, y=1.0):
 
     The catalogue stands in for the FIA's TDP list (F4.10.7: only listed devices may be used). Returns the total in watts.
     """
-    if not cap_w > 0:
-        raise ValueError("power cap must be > 0")
+    if not 0 < cap_w < math.inf:
+        raise ValueError("power cap must be > 0 and finite")
     available = {d.name: d.available for d in devices}
     for name, n in counts.items():
         if name not in available:
@@ -83,12 +86,14 @@ def check_inventory(devices, counts, cap_w, y=1.0):
 
 
 def _check(devices, jobs, cap_w):
-    if not cap_w > 0:
-        raise ValueError("power cap must be > 0")
+    if not 0 < cap_w < math.inf:
+        raise ValueError("power cap must be > 0 and finite")
     if not devices or not jobs:
         raise ValueError("need at least one device and one job")
     if len({d.name for d in devices}) != len(devices):
         raise ValueError("device names must be unique")
+    if len({j.name for j in jobs}) != len(jobs):
+        raise ValueError("job names must be unique")
 
 
 def optimise_inventory(devices, jobs, cap_w, y=1.0):
@@ -112,7 +117,7 @@ def optimise_inventory(devices, jobs, cap_w, y=1.0):
             a[i] = v
         rows.append(a), lo.append(low), hi.append(high)
 
-    row([(k, d.tdp_w * (1 if d.kind == "cpu" else y)) for k, d in enumerate(devices)], -np.inf, cap_w)
+    row([(k, weighted_tdp([d], {d.name: 1}, y)) for k, d in enumerate(devices)], -np.inf, cap_w)
     for j, job in enumerate(jobs):           # sum_k x_jk = lam * count_j
         row([(K + j * K + k, 1) for k in range(K)] + [(nv - 1, -job.count)], 0, 0)
     for k, d in enumerate(devices):          # busy time per unit time <= devices
@@ -173,6 +178,8 @@ def dispatch(devices, counts, todo, policy):
     """Place jobs on the selected devices. Returns makespan and assignments."""
     if policy not in ("fifo", "greedy", "lpt"):
         raise ValueError("policy must be 'fifo', 'greedy' or 'lpt'")
+    if len({j.name for j in todo}) != len({id(j) for j in todo}):   # names identify jobs from here on
+        raise ValueError("job names must be unique")
     slots = _slots(devices, counts)
     options = {}
     for job in todo:
