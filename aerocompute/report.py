@@ -3,7 +3,7 @@ import csv
 import json
 from pathlib import Path
 
-from . import records
+from . import records, scheduler
 from .bench import ratio_ci
 
 COLUMNS = ["time_utc", "git_commit", "test", "method", "backend", "dtype", "n", "status", "median_s", "ci_low_s", "ci_high_s",
@@ -56,6 +56,11 @@ def sessions(log):
             history.setdefault(r["params_hash"], []).append(r)
     return [{"n": h[-1]["params"]["n"], "case": f"{h[-1]['params']['method']} {h[-1]['params']['dtype']} {h[-1]['params']['backend']}",
              "ratio": h[-1]["result"]["median_s"] / h[-2]["result"]["median_s"]} for h in history.values() if len(h) > 1]
+
+
+def in_policy_order(by_policy):
+    """The log stores keys alphabetically; show weakest baseline to final method instead."""
+    return [(p, by_policy[p]) for p in scheduler.POLICIES if p in by_policy]
 
 
 def table(header, rows):
@@ -117,11 +122,11 @@ def markdown(log):
                           [[k, f"{p['predicted_s']:.2f}", f"{p['median_s']:.2f}", f"{p['min_s']:.2f} to {p['max_s']:.2f}", f"{p['measured_over_predicted']:.2f}"]
                            for k, p in r["result"]["policies"].items()]), "",
                     table(["n", *(f"{k} worker(s)" for k in range(1, r["params"]["cpu_workers"] + 1))],
-                          [[n, *(f"{x / t[0]:.2f}x" for x in t)] for n, t in r["result"]["job_time_by_active_cpu_workers_s"].items()]),
+                          [[n, *(f"{x / t[0]:.2f}x" for x in t)] for n, t in sorted(r["result"]["job_time_by_active_cpu_workers_s"].items(), key=lambda x: int(x[0]))]),
                     "", "Second table: time per job relative to one CPU worker.", ""]
     for r in latest(log, "policy-exact")[-1:]:
         out += ["## Gap to the proven optimum, small random cases (modelled)", "", table(["policy", "median", "p90", "worst", "infeasible"],
-                [[k, f"{g['median']:.1%}", f"{g['p90']:.1%}", f"{g['max']:.1%}", r["result"]["infeasible"][k]] for k, g in r["result"]["gap_to_optimum"].items()]), ""]
+                [[k, f"{g['median']:.1%}", f"{g['p90']:.1%}", f"{g['max']:.1%}", r["result"]["infeasible"][k]] for k, g in in_policy_order(r["result"]["gap_to_optimum"])]), ""]
     for r in latest(log, "policy-sensitivity")[-1:]:
         out += ["## Hypothetical 125 kW fleet (modelled, invented devices)", "",
                 table(["accelerator speed-up", "CPU-locked work", "gain vs best CPU-only", "accelerator share of TDP", "gap to bound"],
