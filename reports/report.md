@@ -47,6 +47,23 @@ Independent research prototype on generic equations. Not an FIA tool, no complia
 | 511 | mg-refined float32 torch-mps | 0.95 |
 | 1023 | mg-refined float32 torch-mps | 0.95 |
 
+## Where one refined multigrid cycle spends its time (measured)
+
+| n | backend | float32 V-cycle, ms | float64 work on host, ms | copy both ways, ms |
+|---|---|---|---|---|
+| 63 | numpy | 0.10 | 0.02 | 0.00 |
+| 63 | torch-cpu | 0.20 | 0.02 | 0.00 |
+| 63 | torch-mps | 0.98 | 0.02 | 0.47 |
+| 255 | numpy | 0.91 | 0.21 | 0.01 |
+| 255 | torch-cpu | 1.61 | 0.22 | 0.01 |
+| 255 | torch-mps | 1.61 | 0.22 | 0.64 |
+| 1023 | numpy | 12.87 | 3.73 | 0.27 |
+| 1023 | torch-cpu | 10.78 | 3.76 | 0.32 |
+| 1023 | torch-mps | 11.30 | 3.99 | 1.34 |
+| 2047 | numpy | 58.88 | 17.21 | 1.46 |
+| 2047 | torch-cpu | 53.40 | 16.98 | 1.45 |
+| 2047 | torch-mps | 46.53 | 17.05 | 3.83 |
+
 ## All matched-accuracy runs (measured)
 
 | n | method | dtype | backend | median ms | 95% CI ms | iterations | error / discretisation error | Mpoints/s | status |
