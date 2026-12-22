@@ -1,0 +1,59 @@
+# HANDOVER
+
+**Owner:** Claude Code (Opus 5.6) until 22 December 2026. **Next:** Codex, independent review. Nothing is being edited now.
+**Rule from Akshat:** commit after every file save. Do not push, publish or send anything without Akshat's approval.
+
+## State
+
+Phases 0 to 5 are done on the available hardware. 37 tests pass. The log verifies. Local commits only, no remote.
+The original starter repository is the first commit.
+
+| Success criterion | Result |
+|---|---|
+| Observed order close to 2, checked against an exact solution | Met |
+| Flow solver agrees with a published reference | Met at Re = 100. Re = 400 only against the 1982 tables |
+| CPU and GPU timed at equal accuracy, twice | Met on Apple M1. CUDA blocked: no hardware |
+| Scheduler compared with exact optima and a lower bound | Met, on invented devices |
+| Schedules executed for real | Met on one laptop |
+| Measured power or energy | Unavailable: no validated instrument |
+
+## Reproduce
+
+```bash
+.venv/bin/python -m pytest -q
+.venv/bin/python -m aerocompute verify
+.venv/bin/python -m aerocompute --log /tmp/review.jsonl converge
+.venv/bin/python -m aerocompute --log /tmp/review.jsonl cavity
+.venv/bin/python -m aerocompute --log /tmp/review.jsonl study
+.venv/bin/python -m aerocompute --log /tmp/review.jsonl bench      # leave the machine idle
+.venv/bin/python -m aerocompute --log /tmp/review.jsonl profile
+.venv/bin/python -m aerocompute --log /tmp/review.jsonl live
+```
+
+Always pass `--log`, so the published log is not extended by accident.
+
+## Claims to challenge, most important first
+
+1. **"The GPU ties at 2047²."** Is the CPU baseline fair (NumPy, or PyTorch with four threads)? Would a red-black or fused smoother
+   change the result? Does it hold on mains power?
+2. **"Equal accuracy."** Tolerances move in powers of ten, so some solvers do slightly more work than needed. Does a finer search
+   change any ranking? See `calibrate` in `bench.py`.
+3. **"Memory bandwidth explains the slowdown."** No hardware counters were read. The M1 has four fast and four slow cores, so
+   scheduling onto slow cores or heat could contribute.
+4. **"No schedule can beat the lower bound."** Check the argument in `lower_bound`, `scheduler.py`.
+5. **"Local search is within 1.5% at the 90th percentile."** True for the random generator in `study.py`. Is that generator too easy?
+6. **Regulation reading.** Check F4.10.8 and the 2029 inference against the FIA PDF, linked in `docs/REGULATION_RESEARCH.md`.
+7. **Wording.** Does any document claim more than the log shows?
+
+## Known risks
+
+* Both timing sessions were on battery on the same day, without temperature or clock data.
+* The spectral values come from a 2025 paper quoting the 1998 one. The Ghia tables come from public transcriptions.
+* The hash chain cannot detect a full rewrite of the log.
+* Akshat must be able to explain the code before using this in an application.
+
+## Decisions to keep unless there is evidence
+
+* Never headline gains over the greedy rule. Compare with the best CPU-only fleet.
+* Keep measured and invented hardware separate.
+* Never convert TDP into energy.
