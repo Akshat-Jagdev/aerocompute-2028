@@ -1,14 +1,17 @@
-"""Which hardware to nominate under a nominal-TDP budget, and how to place jobs on it.
+"""Which hardware to nominate under a rated-TDP budget, and how to place jobs on it.
 
-Model (mirrors the FORM of Appendix F2 F4.10.8, not its hardware list):
+Model (mirrors the FORM of Appendix F2 F4.10.8, not the FIA's hardware list):
     sum(TDP_cpu * n) + Y * sum(TDP_noncpu * n) <= X          over INSTALLED (nominated) devices
-TDP is a datasheet thermal figure, not measured power or energy.
+TDP is a datasheet thermal figure, not measured power or energy. An idle device still uses budget.
 
-Stage 1 (exact, MILP/HiGHS): choose integer device counts n_k and fractional job placement x_jk
-    maximising lam = completed job mixes per second (a steady-state "fluid" throughput).
-Stage 2 (heuristic): place the actual discrete jobs on the chosen devices, longest first,
-    on whichever device finishes it earliest. A lower bound on makespan is reported.
+Objective: finish a fixed batch as early as possible (makespan). Two decisions, kept separate because
+hardware nominations change rarely (F4.9.5: at most one change per three months) and dispatch is hourly:
+  inventory  optimised = MILP maximising steady-state batch rate; greedy = best throughput per watt first;
+             cpu-only = the same MILP with accelerators removed
+  dispatch   fifo = arrival order, first free device that can run it; greedy = arrival order, earliest finish;
+             lpt = longest first, earliest finish
 """
+import random
 from dataclasses import dataclass
 
 import numpy as np
@@ -66,7 +69,7 @@ def _check(devices, jobs, cap_w):
 
 
 def optimise_inventory(devices, jobs, cap_w, y=1.0):
-    """Exact solution of stage 1. Returns (counts, lam in job mixes per second)."""
+    """MILP: integer device counts and fractional job placement maximising completed batches per second."""
     _check(devices, jobs, cap_w)
     K, J = len(devices), len(jobs)
     nv = K + J * K + 1                       # n_k, x_jk, lam
@@ -104,14 +107,29 @@ def optimise_inventory(devices, jobs, cap_w, y=1.0):
     return counts, lam
 
 
-def naive_inventory(devices, cap_w, y=1.0):
-    """Baseline: take devices in the order listed until the next one would not fit."""
+def greedy_inventory(devices, jobs, cap_w, y=1.0):
+    """Baseline: cover every job type once, then buy by throughput per rated watt until nothing fits."""
+    _check(devices, jobs, cap_w)
+    watts = {d.name: weighted_tdp([d], {d.name: 1}, y) for d in devices}
+
+    def score(d):
+        return sum(j.count / j.runtime_s[d.name] for j in jobs if eligible(j, d)) / max(watts[d.name], 1e-12)
+
+    ranked = sorted(devices, key=score, reverse=True)
     counts, used = {d.name: 0 for d in devices}, 0.0
-    for d in devices:
-        w = d.tdp_w * (1 if d.kind == "cpu" else y)
-        take = min(d.available, int((cap_w - used) // w))
-        counts[d.name] = take
-        used += take * w
+    for job in jobs:
+        if any(counts[d.name] and eligible(job, d) for d in devices):
+            continue
+        pick = next((d for d in ranked if eligible(job, d) and d.available and used + watts[d.name] <= cap_w), None)
+        if pick is None:
+            raise Infeasible(f"greedy selection cannot cover '{job.name}' within the cap")
+        counts[pick.name] += 1
+        used += watts[pick.name]
+    for d in ranked:
+        room = int((cap_w - used + 1e-9) // watts[d.name]) if watts[d.name] else d.available
+        take = min(d.available - counts[d.name], room) if score(d) > 0 else 0
+        counts[d.name] += take
+        used += take * watts[d.name]
     return counts
 
 
@@ -119,55 +137,129 @@ def _slots(devices, counts):
     return [d for d in devices for _ in range(counts.get(d.name, 0))]
 
 
-def _expand(jobs):
-    return [j for j in jobs for _ in range(j.count)]
+def arrival_order(jobs, seed=0):
+    """Job types interleaved at random: a grouped list would flatter or punish FIFO by accident."""
+    todo = [j for j in jobs for _ in range(j.count)]
+    random.Random(seed).shuffle(todo)
+    return todo
 
 
-def schedule(devices, jobs, counts, order="longest"):
-    """order='longest': longest-processing-time, earliest finish. order='naive': listed order, round robin."""
+def dispatch(devices, counts, todo, policy):
+    """Place jobs on the selected devices. Returns makespan and assignments."""
+    if policy not in ("fifo", "greedy", "lpt"):
+        raise ValueError("policy must be 'fifo', 'greedy' or 'lpt'")
     slots = _slots(devices, counts)
-    todo = _expand(jobs)
-    for job in jobs:
-        if not any(eligible(job, d) for d in slots):
-            raise Infeasible(f"no selected device can run '{job.name}'")
-    fastest = {j.name: min(j.runtime_s[d.name] for d in slots if eligible(j, d)) for j in jobs}
-    if order == "longest":
-        todo.sort(key=lambda j: -fastest[j.name])
-    finish = [0.0] * len(slots)
-    placed, cursor = [], 0
+    options = {}
     for job in todo:
-        options = [i for i, d in enumerate(slots) if eligible(job, d)]
-        if order == "longest":
-            i = min(options, key=lambda i: finish[i] + job.runtime_s[slots[i].name])
+        if job.name not in options:
+            options[job.name] = [i for i, d in enumerate(slots) if eligible(job, d)]
+            if not options[job.name]:
+                raise Infeasible(f"no selected device can run '{job.name}'")
+    if policy == "lpt":
+        best = {name: min(j.runtime_s[slots[i].name] for i in options[name]) for name, j in {j.name: j for j in todo}.items()}
+        todo = sorted(todo, key=lambda j: -best[j.name])
+    finish, placed = [0.0] * len(slots), []
+    for job in todo:
+        if policy == "fifo":
+            i = min(options[job.name], key=lambda i: finish[i])
         else:
-            i = next(i for i in ((cursor + s) % len(slots) for s in range(len(slots))) if i in options)
-            cursor = i + 1
+            i = min(options[job.name], key=lambda i: finish[i] + job.runtime_s[slots[i].name])
         t = job.runtime_s[slots[i].name]
         placed.append({"job": job.name, "device": slots[i].name, "slot": i, "start_s": finish[i], "end_s": finish[i] + t})
         finish[i] += t
-    best_work = sum(fastest[j.name] for j in todo)
-    bound = max(max(fastest.values()), best_work / len(slots))
-    return {"makespan_s": max(finish), "lower_bound_s": bound, "assignments": placed}
+    return {"makespan_s": max(finish), "assignments": placed}
 
 
-def compare(devices, jobs, cap_w, y=1.0):
-    """Optimised (MILP + LPT) against naive (list order + round robin)."""
-    out = {"cap_w": cap_w, "y": y, "label": "MODELED from runtime estimates and nominal TDP; not measured"}
-    counts, lam = optimise_inventory(devices, jobs, cap_w, y)
-    for name, c, order in (("optimised", counts, "longest"), ("naive", naive_inventory(devices, cap_w, y), "naive")):
+def lower_bound(devices, jobs, cap_w, y=1.0):
+    """No schedule on ANY inventory within the cap can beat this.
+
+    A schedule finishing one batch in T is a feasible point of the rate MILP with rate 1/T, so T >= 1/rate.
+    """
+    _, rate = optimise_inventory(devices, jobs, cap_w, y)
+    return max(1 / rate, max(min(j.runtime_s[d.name] for d in devices if eligible(j, d) and d.available) for j in jobs))
+
+
+def exact(devices, jobs, cap_w, y=1.0, time_limit=20):
+    """Optimal inventory AND assignment in one MILP. Small cases only: one binary per (job, slot)."""
+    _check(devices, jobs, cap_w)
+    slots = [d for d in devices for _ in range(d.available)]
+    todo = [j for j in jobs for _ in range(j.count)]
+    S, J = len(slots), len(todo)
+    if S * J > 200:
+        raise ValueError("exact baseline is limited to 200 job-slot pairs")
+    nv = S + J * S + 1                       # installed_s, x_js, makespan
+    A, lo, hi = [], [], []
+
+    def row(coefs, low, high):
+        r = np.zeros(nv)
+        for i, v in coefs:
+            r[i] += v
+        A.append(r), lo.append(low), hi.append(high)
+
+    upper = np.ones(nv)
+    upper[-1] = np.inf
+    row([(s, weighted_tdp([d], {d.name: 1}, y)) for s, d in enumerate(slots)], -np.inf, cap_w)
+    for j, job in enumerate(todo):
+        row([(S + j * S + s, 1) for s in range(S)], 1, 1)
+        for s, d in enumerate(slots):
+            if eligible(job, d):
+                row([(S + j * S + s, 1), (s, -1)], -np.inf, 0)
+            else:
+                upper[S + j * S + s] = 0
+    for s, d in enumerate(slots):
+        row([(S + j * S + s, job.runtime_s.get(d.name, 0)) for j, job in enumerate(todo)] + [(nv - 1, -1)], -np.inf, 0)
+    c = np.zeros(nv)
+    c[-1] = 1
+    integrality = np.ones(nv)
+    integrality[-1] = 0
+    res = milp(c, constraints=LinearConstraint(np.array(A), lo, hi), bounds=Bounds(np.zeros(nv), upper),
+               integrality=integrality, options={"time_limit": time_limit, "mip_rel_gap": 1e-9})
+    if res.status == 2:
+        raise Infeasible("no selection within the cap can run every job")
+    if res.status != 0:
+        raise RuntimeError(f"exact baseline not proved optimal: {res.message}")
+    counts = {d.name: 0 for d in devices}
+    for s, d in enumerate(slots):
+        counts[d.name] += int(round(res.x[s]))
+    return {"makespan_s": float(res.x[-1]), "counts": counts, "tdp_w": weighted_tdp(devices, counts, y)}
+
+
+POLICIES = {                                 # name: (inventory, dispatch)
+    "cpu-only": ("cpu-only", "lpt"),
+    "fifo": ("greedy", "fifo"),
+    "greedy": ("greedy", "greedy"),
+    "optimised inventory, fifo": ("optimised", "fifo"),
+    "greedy inventory, lpt": ("greedy", "lpt"),
+    "optimised": ("optimised", "lpt"),
+}
+
+
+def select(kind, devices, jobs, cap_w, y=1.0):
+    if kind == "greedy":
+        return greedy_inventory(devices, jobs, cap_w, y)
+    pool = [d for d in devices if d.kind == "cpu"] if kind == "cpu-only" else devices
+    if not pool:
+        raise Infeasible("no CPU in the catalogue")
+    return {d.name: 0 for d in devices} | optimise_inventory(pool, jobs, cap_w, y)[0]
+
+
+def compare(devices, jobs, cap_w, y=1.0, seed=0):
+    """Every policy on the same arrival order, with a certified gap to the best possible schedule."""
+    bound, todo = lower_bound(devices, jobs, cap_w, y), arrival_order(jobs, seed)
+    out = {"cap_w": cap_w, "y": y, "seed": seed, "lower_bound_s": bound, "policies": {},
+           "label": "MODELLED from runtime estimates and rated TDP; not measured"}
+    chosen = {}
+    for name, (kind, how) in POLICIES.items():
         try:
-            s = schedule(devices, jobs, c, order)
+            if kind not in chosen:
+                chosen[kind] = select(kind, devices, jobs, cap_w, y)
+            counts = chosen[kind]
+            r = dispatch(devices, counts, todo, how)
         except Infeasible as e:
-            out[name] = {"feasible": False, "counts": c, "tdp_w": weighted_tdp(devices, c, y), "reason": str(e)}
+            out["policies"][name] = {"feasible": False, "reason": str(e)}
             continue
-        out[name] = {"feasible": True, "counts": c, "tdp_w": weighted_tdp(devices, c, y), **s}
-    # MILP maximises steady-state rate; for a finite batch also try the naive selection with LPT
-    # and keep whichever finishes first, so "optimised" never loses to the baseline on this batch.
-    if out["naive"]["feasible"]:
-        alt = schedule(devices, jobs, out["naive"]["counts"], "longest")
-        if alt["makespan_s"] < out["optimised"]["makespan_s"]:
-            out["optimised"] = {"feasible": True, "counts": out["naive"]["counts"], "tdp_w": out["naive"]["tdp_w"], **alt}
-    out["milp_mixes_per_s"] = lam
+        out["policies"][name] = {"feasible": True, "counts": counts, "tdp_w": weighted_tdp(devices, counts, y),
+                                 "gap_to_bound": r["makespan_s"] / bound - 1, **r}
     return out
 
 
