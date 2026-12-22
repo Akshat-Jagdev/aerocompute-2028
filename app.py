@@ -82,9 +82,9 @@ with tabs[0]:
         st.caption("Bars on the points are 95% intervals for the median. The CPU multigrid line is the fastest CPU variant at each size.")
     failed = [r for r in rows if r["test"] == "matched" and r["status"] == "failed"]
     if failed:
-        st.subheader("Solvers that could not reach the target")
-        st.dataframe(pd.DataFrame([{"grid": f"{r['n']}²", "solver": "multigrid, float32 only", "backend": r["backend"], "closest error, as a multiple of the grid's best": round(r["error_ratio"], 2),
-                                    "target": 1.05} for r in failed]), hide_index=True, width="stretch")
+        st.subheader("Solver runs that failed")
+        st.dataframe(pd.DataFrame([{"grid": f"{r['n']}²", "solver": f"{r['method']} {r['dtype']}", "backend": r["backend"], "closest error, as a multiple of the grid's best": r["error_ratio"] and round(r["error_ratio"], 2),
+                                    "target": 1.05, "reason": r["error"]} for r in failed]), hide_index=True, width="stretch")
         st.caption("Float32 on its own stops being accurate enough as the grid grows. Correcting it with a float64 residual fixes this on every device.")
     with st.expander("All benchmark rows"):
         st.dataframe(pd.DataFrame(rows).drop(columns=["times_s"]), hide_index=True, width="stretch")
