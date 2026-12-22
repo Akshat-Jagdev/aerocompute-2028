@@ -1,0 +1,57 @@
+# Case study: choosing compute when rated power is the limit
+
+Akshat Jagdev · December 2026 · independent project, not affiliated with Ferrari, any team or the FIA
+
+## Why this regulation
+
+From 2028 the published F1 rules allow GPUs for aerodynamic simulation and cap the combined *rated* power of the installed processors
+at 125 kW ([references](REGULATION_RESEARCH.md)). In 2027 the limit is on core-hours used. From 2028 an idle processor takes up as
+much budget as a busy one, so choosing hardware becomes an engineering decision that is slow to reverse.
+
+## The question
+
+**When is a GPU worth its share of a rated-power budget, if every answer must be equally accurate?**
+
+## What I built
+
+* A Poisson solver with a known exact answer and a small Navier-Stokes solver (lid-driven cavity).
+* A benchmark that times CPU and GPU only when both reach the same accuracy, and records failures.
+* A scheduler that picks hardware under a rated-power budget, compared with simple rules, exact optima and a lower bound.
+* A dashboard and a tamper-evident log of every run.
+
+## What I measured (Apple M1 laptop)
+
+| Question | Result |
+|---|---|
+| Is the flow solver right? | Extrapolated peak velocities agree with a published spectral solution to within 0.00001 at Re = 100 |
+| Did the GPU win at equal accuracy? | **No.** Slower up to 1023², tied at 2047² (1.01 times) |
+| What did help? | The algorithm: multigrid was 39 times faster than conjugate gradient on the same CPU at 255² |
+| Is single precision enough? | Not from 511² upwards, unless corrected with double-precision residuals |
+| Did the schedules run as planned? | Not when planned from jobs timed alone: they took 2.2 to 2.9 times longer. Timing jobs under load cut the error to 3 to 17% |
+| Did adding the GPU to the CPU speed up the batch? | No measurable benefit |
+
+In a separate **model with invented hardware**, a 700 W accelerator had to be more than 1.75 times faster than a 400 W CPU to be worth
+installing. With a tenfold speed-up, keeping 10% of the work on CPUs cut the gain from 5.9 to 3.3 times.
+
+## What I learned
+
+1. Fix the accuracy first. A raw GPU speed figure would have hidden both the precision failure and the lack of a win.
+2. Try a better algorithm before better hardware.
+3. Time jobs under realistic load. My first schedules looked excellent on paper and were wrong by almost three times.
+4. A strong baseline protects you from yourself. My optimiser "beat" a greedy rule by more than 200 times in some cases, which only
+   showed that the greedy rule was poor. Against the best CPU-only fleet, the gain was sometimes zero.
+
+## Who did what
+
+I chose the problem, the regulation and the constraints: equal accuracy, no team data and no invented results. **AI assistants
+(Claude) did most of the research, code, tests and drafting.** I am working through a study guide so that I can explain and change
+each part, and I expect to be questioned on it.
+
+## Not shown
+
+* No NVIDIA result: the CUDA path is written but has never been run.
+* No energy or power measurement.
+* No 3D, turbulent or vehicle flow, and no claim about any team's systems or about FIA compliance.
+
+**Next:** repeat the same experiment on an NVIDIA GPU with double precision and its own memory.
+Details: [technical report](TECHNICAL_REPORT.md).
