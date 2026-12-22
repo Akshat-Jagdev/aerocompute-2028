@@ -1,1 +1,77 @@
 ### bench  16:11:04 Now drawing from 'Battery Power'
+n=  127 dst        float64 numpy          0.31 ms [0.30, 0.32] its=1 err/disc=1.000
+n=  127 mg         float32 numpy          1.44 ms [1.42, 1.48] its=4 err/disc=1.025
+n=  127 mg-refined float32 numpy          1.68 ms [1.66, 1.71] its=4 err/disc=1.024
+n=  127 mg         float32 torch-cpu      2.14 ms [2.11, 2.17] its=4 err/disc=1.025
+n=  127 mg         float64 numpy          2.24 ms [2.22, 2.25] its=4 err/disc=1.024
+n=  127 mg-refined float32 torch-cpu      2.34 ms [2.32, 2.45] its=4 err/disc=1.024
+n=  127 mg         float64 torch-cpu      2.38 ms [2.35, 2.39] its=4 err/disc=1.024
+n=  127 mg-refined float32 torch-mps      8.78 ms [8.47, 8.83] its=4 err/disc=1.024
+n=  127 mg         float32 torch-mps      9.32 ms [9.10, 9.52] its=4 err/disc=1.025
+n=  127 cg         float64 torch-cpu     25.21 ms [25.14, 25.30] its=287 err/disc=0.998
+n=  127 cg         float64 numpy         26.90 ms [26.80, 26.97] its=287 err/disc=0.998
+n=  255 dst        float64 numpy          1.04 ms [1.03, 1.07] its=1 err/disc=1.000
+n=  255 mg         float32 numpy          5.27 ms [5.24, 5.31] its=5 err/disc=1.026
+n=  255 mg-refined float32 numpy          6.26 ms [6.23, 6.28] its=5 err/disc=1.022
+n=  255 mg         float32 torch-cpu      9.52 ms [9.43, 9.59] its=5 err/disc=1.026
+n=  255 mg         float64 numpy          9.69 ms [9.66, 9.73] its=5 err/disc=1.022
+n=  255 mg-refined float32 torch-cpu     10.08 ms [9.96, 10.16] its=5 err/disc=1.022
+n=  255 mg         float64 torch-cpu     10.83 ms [10.67, 10.87] its=5 err/disc=1.022
+n=  255 mg         float32 torch-mps     15.61 ms [15.12, 16.42] its=5 err/disc=1.026
+n=  255 mg-refined float32 torch-mps     17.09 ms [16.82, 17.23] its=5 err/disc=1.022
+n=  255 cg         float64 numpy        205.49 ms [204.89, 206.31] its=623 err/disc=1.000
+n=  255 cg         float64 torch-cpu    272.69 ms [272.51, 273.45] its=623 err/disc=1.000
+n=  511 mg         float32 numpy     FAILED no reachable tolerance meets the accuracy target; closest stopping point 1.06 x discretisation error
+n=  511 mg         float32 torch-cpu FAILED no reachable tolerance meets the accuracy target; closest stopping point 1.06 x discretisation error
+n=  511 mg         float32 torch-mps FAILED no reachable tolerance meets the accuracy target; closest stopping point 1.06 x discretisation error
+n=  511 dst        float64 numpy          4.41 ms [4.37, 4.88] its=1 err/disc=1.000
+n=  511 mg-refined float32 numpy         26.99 ms [26.85, 27.10] its=6 err/disc=1.015
+n=  511 mg-refined float32 torch-cpu     30.92 ms [30.69, 31.02] its=6 err/disc=1.015
+n=  511 mg         float64 torch-cpu     31.87 ms [31.59, 32.22] its=6 err/disc=1.015
+n=  511 mg         float64 numpy         43.28 ms [43.15, 43.56] its=6 err/disc=1.015
+n=  511 mg-refined float32 torch-mps     43.51 ms [43.01, 43.89] its=6 err/disc=1.015
+n= 1023 mg         float32 numpy     FAILED no reachable tolerance meets the accuracy target; closest stopping point 4.17 x discretisation error
+n= 1023 mg         float32 torch-cpu FAILED no reachable tolerance meets the accuracy target; closest stopping point 4.17 x discretisation error
+n= 1023 mg         float32 torch-mps FAILED no reachable tolerance meets the accuracy target; closest stopping point 4.17 x discretisation error
+n= 1023 dst        float64 numpy         20.68 ms [20.62, 20.81] its=1 err/disc=1.000
+n= 1023 mg-refined float32 torch-cpu    135.01 ms [133.97, 135.83] its=8 err/disc=1.000
+n= 1023 mg-refined float32 numpy        151.36 ms [149.86, 152.08] its=8 err/disc=1.000
+n= 1023 mg-refined float32 torch-mps    152.57 ms [150.65, 154.29] its=8 err/disc=1.000
+n= 1023 mg         float64 torch-cpu    198.22 ms [195.58, 202.22] its=8 err/disc=1.000
+n= 1023 mg         float64 numpy        239.18 ms [237.43, 242.59] its=8 err/disc=1.000
+n= 2047 mg         float32 numpy     FAILED no reachable tolerance meets the accuracy target; closest stopping point 20.73 x discretisation error
+n= 2047 mg         float32 torch-cpu FAILED no reachable tolerance meets the accuracy target; closest stopping point 20.73 x discretisation error
+n= 2047 mg         float32 torch-mps FAILED no reachable tolerance meets the accuracy target; closest stopping point 20.73 x discretisation error
+n= 2047 dst        float64 numpy        122.78 ms [122.62, 123.38] its=1 err/disc=1.000
+n= 2047 mg-refined float32 torch-mps    629.46 ms [619.08, 635.61] its=8 err/disc=1.005
+n= 2047 mg-refined float32 torch-cpu    633.88 ms [633.22, 640.09] its=8 err/disc=1.005
+n= 2047 mg-refined float32 numpy        671.93 ms [670.00, 673.40] its=8 err/disc=1.005
+n= 2047 mg         float64 torch-cpu    891.73 ms [887.08, 898.71] its=8 err/disc=1.005
+n= 2047 mg         float64 numpy       1075.13 ms [1069.74, 1083.38] its=8 err/disc=1.005
+### kernel  16:13:05 Now drawing from 'Battery Power'
+kernel n=  255 numpy         980 Mpoints/s  diff=0.0e+00
+kernel n=  255 torch-cpu     453 Mpoints/s  diff=0.0e+00
+kernel n=  255 torch-mps    1383 Mpoints/s  diff=0.0e+00
+kernel n= 1023 numpy         933 Mpoints/s  diff=0.0e+00
+kernel n= 1023 torch-cpu    1296 Mpoints/s  diff=0.0e+00
+kernel n= 1023 torch-mps    1035 Mpoints/s  diff=0.0e+00
+kernel n= 2047 numpy         774 Mpoints/s  diff=0.0e+00
+kernel n= 2047 torch-cpu     749 Mpoints/s  diff=0.0e+00
+kernel n= 2047 torch-mps     995 Mpoints/s  diff=0.0e+00
+cavity 128 numpy     float64   4.27 s  dpsi=0.0e+00 converged=True
+cavity 128 numpy     float32   2.18 s  dpsi=3.9e-07 converged=True
+cavity 128 torch-cpu float64   4.19 s  dpsi=0.0e+00 converged=True
+cavity 128 torch-cpu float32   2.80 s  dpsi=3.9e-07 converged=True
+cavity 128 torch-mps float32   5.02 s  dpsi=3.9e-07 converged=True
+### live  16:14:20 Now drawing from 'Battery Power'
+n= 127 slowdown with 1..4 CPU workers: 1.00x 1.03x 1.08x 1.18x
+n= 511 slowdown with 1..4 CPU workers: 1.00x 1.01x 1.20x 1.54x
+n=1023 slowdown with 1..4 CPU workers: 1.00x 1.29x 2.01x 2.87x
+n=2047 slowdown with 1..4 CPU workers: 1.00x 1.53x 2.29x 3.09x
+live cpu-only, lpt, solo runtimes     predicted 1.24 s  measured 3.56 s [3.51, 3.67]
+live cpu-only, lpt, loaded runtimes   predicted 3.52 s  measured 3.62 s [3.59, 3.65]
+live gpu-only, lpt, solo runtimes     predicted 4.91 s  measured 4.92 s [4.82, 5.01]
+live hybrid, fifo, solo runtimes      predicted 1.64 s  measured 3.66 s [3.64, 3.70]
+live hybrid, lpt, solo runtimes       predicted 1.24 s  measured 3.58 s [3.53, 3.67]
+live hybrid, lpt, loaded runtimes     predicted 3.14 s  measured 3.69 s [3.66, 3.74]
+### end 16:17:20
