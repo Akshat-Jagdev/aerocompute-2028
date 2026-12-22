@@ -48,6 +48,16 @@ def headline(rows):
     return out
 
 
+def sessions(log):
+    """Repeat runs of the same matched-accuracy case: newest median over the one before it."""
+    history = {}
+    for r in records.read(log):
+        if r["kind"] == "benchmark" and r["params"]["test"] == "matched" and r["status"] == "ok":
+            history.setdefault(r["params_hash"], []).append(r)
+    return [{"n": h[-1]["params"]["n"], "case": f"{h[-1]['params']['method']} {h[-1]['params']['dtype']} {h[-1]['params']['backend']}",
+             "ratio": h[-1]["result"]["median_s"] / h[-2]["result"]["median_s"]} for h in history.values() if len(h) > 1]
+
+
 def table(header, rows):
     return "\n".join(["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
                      + ["| " + " | ".join("" if v is None else str(v) for v in r) + " |" for r in rows])
@@ -73,6 +83,13 @@ def markdown(log):
                       [[h["n"], name(h["cpu"]), ms(h["cpu"]["median_s"]), name(h["gpu"]), h["gpu"] and ms(h["gpu"]["median_s"]),
                         h.get("gpu_speedup") and f"{h['gpu_speedup']:.2f} [{h['gpu_speedup_ci'][0]:.2f}, {h['gpu_speedup_ci'][1]:.2f}]",
                         h["direct"] and ms(h["direct"]["median_s"])] for h in head]), ""]
+    again = sessions(log)
+    if again:
+        worst = sorted(again, key=lambda x: -abs(x["ratio"] - 1))
+        out += ["## Repeatability between sessions (measured)", "",
+                f"{len(again)} cases were run in two separate sessions. Newest median divided by the previous one: "
+                f"{sum(abs(x['ratio'] - 1) <= 0.05 for x in again)} of {len(again)} within 5%. Largest changes:", "",
+                table(["n", "case", "ratio"], [[x["n"], x["case"], f"{x['ratio']:.2f}"] for x in worst[:5]]), ""]
     for test, title in (("matched", "All matched-accuracy runs (measured)"), ("kernel", "Raw stencil kernel, float32 (measured; not a time to solution)"),
                         ("cavity", "Cavity flow per backend (measured)")):
         sel = [r for r in rows if r["test"] == test]
