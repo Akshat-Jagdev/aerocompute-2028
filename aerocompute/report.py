@@ -95,6 +95,14 @@ def markdown(log):
                 f"{len(again)} cases were run in two separate sessions. Newest median divided by the previous one: "
                 f"{sum(abs(x['ratio'] - 1) <= 0.05 for x in again)} of {len(again)} within 5%. Largest changes:", "",
                 table(["n", "case", "ratio"], [[x["n"], x["case"], f"{x['ratio']:.2f}"] for x in worst[:5]]), ""]
+    profile = {}
+    for r in records.read(log):
+        if r["kind"] == "benchmark" and r["params"]["test"] == "profile" and r["status"] == "ok":
+            profile[r["params"]["n"], r["params"]["backend"]] = r["result"]
+    if profile:
+        out += ["## Where one refined multigrid cycle spends its time (measured)", "",
+                table(["n", "backend", "float32 V-cycle, ms", "float64 work on host, ms", "copy both ways, ms"],
+                      [[n, be, *(f"{p[k] * 1e3:.2f}" for k in ("v_cycle_s", "host_float64_s", "round_trip_s"))] for (n, be), p in sorted(profile.items())]), ""]
     for test, title in (("matched", "All matched-accuracy runs (measured)"), ("kernel", "Raw stencil kernel, float32 (measured; not a time to solution)"),
                         ("cavity", "Cavity flow per backend (measured)")):
         sel = [r for r in rows if r["test"] == test]
