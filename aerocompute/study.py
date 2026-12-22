@@ -2,6 +2,7 @@
 import math
 import random
 import statistics
+from dataclasses import replace
 
 from . import records, scheduler
 from .scheduler import Device, Job
@@ -43,6 +44,25 @@ def exact_gaps(log, instances=40, seed=2028):
                 failed[name] += 1
     result = {"gap_to_optimum": {p: summary(g) for p, g in gaps.items() if g}, "gaps": gaps, "infeasible": failed, "not_proved_optimal": unproved}
     records.append(log, "policy-exact", {"instances": instances, "seed": seed}, result)
+    return result
+
+
+def fixed_inventory_gaps(log, instances=100, seed=99):
+    """Installed hardware fixed first; how far is each way of scheduling jobs on it from the proven optimum?"""
+    rng, gaps, unproved = random.Random(seed), {"fifo": [], "greedy": [], "optimised": []}, 0
+    for _ in range(instances):
+        devices, jobs, cap = random_instance(rng)
+        counts = scheduler.select("optimised", devices, jobs, cap)
+        r = scheduler.schedule_installed(devices, counts, jobs, cap)
+        try:
+            best = scheduler.exact([replace(d, available=counts[d.name]) for d in devices], jobs, cap)["makespan_s"]
+        except RuntimeError:
+            unproved += 1
+            continue
+        for k, t in (("fifo", r["fifo"]["median_s"]), ("greedy", r["greedy"]["median_s"]), ("optimised", r["optimised_s"])):
+            gaps[k].append(max(0.0, t / best - 1))
+    result = {"gap_to_optimum": {k: summary(g) for k, g in gaps.items()}, "not_proved_optimal": unproved}
+    records.append(log, "fixed-inventory-exact", {"instances": instances, "seed": seed}, result)
     return result
 
 

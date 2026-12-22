@@ -155,6 +155,10 @@ def markdown(log):
                 table(["scenario", "installed", "rated kW", "optimised, s", "gap to bound", "FIFO, s", "FIFO / optimised", "greedy / optimised"],
                       [[r["params"]["config"], ", ".join(f"{v} {k}" for k, v in x["counts"].items() if v), f"{x['tdp_w'] / 1000:g}", f"{x['optimised_s']:,.0f}", f"{x['gap_to_bound']:.1%}",
                         f"{x['fifo']['median_s']:,.0f}", f"{x['fifo']['over_optimised']:.2f}", f"{x['greedy']['over_optimised']:.2f}"] for r in fixed for x in [r["result"]]]), ""]
+    for r in latest(log, "fixed-inventory-exact")[-1:]:
+        g = r["result"]["gap_to_optimum"]
+        out += [f"On {r['params']['instances']} small random cases with the hardware fixed, gap to the proven optimum:", "",
+                table(["scheduling", "median", "p90", "worst"], [[k, *(f"{g[k][q]:.1%}" for q in ("median", "p90", "max"))] for k in ("fifo", "greedy", "optimised")]), ""]
     for r in latest(log, "policy-exact")[-1:]:
         out += ["## Gap to the proven optimum, small random cases (modelled)", "", table(["policy", "median", "p90", "worst", "infeasible"],
                 [[k, f"{g['median']:.1%}", f"{g['p90']:.1%}", f"{g['max']:.1%}", r["result"]["infeasible"][k]] for k, g in in_policy_order(r["result"]["gap_to_optimum"])]), ""]
