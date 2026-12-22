@@ -71,7 +71,7 @@ def sensitivity(log, speedups=(1.0, 1.5, 1.75, 2.0, 3.0, 5.0, 10.0), shares=(0.0
             devices, jobs = fleet(speed, share)
             r = scheduler.compare(devices, jobs, cap)["policies"]
             cell = {"speedup": speed, "cpu_locked_share": share}
-            for p in ("cpu-only", "fifo", "greedy", "optimised"):
+            for p in ("cpu-only", "fifo", "greedy", "optimised", "optimised + local search"):
                 cell[p] = r[p]["makespan_s"] if r[p]["feasible"] else None
             best = r["optimised"]
             cell |= {"gap_to_bound": best["gap_to_bound"], "counts": best["counts"],
@@ -92,13 +92,13 @@ def replay(assignments, actual):
     return max(finish.values())
 
 
-def estimate_error(log, sigmas=(0.0, 0.1, 0.3, 0.6), trials=20, cap=125_000, seed=2028):
+def estimate_error(log, sigmas=(0.0, 0.1, 0.3, 0.6), trials=8, cap=125_000, seed=2028):
     """Plan on estimates, run on actual times = estimate x lognormal noise (median 1).
 
     'static' keeps the plan's queues. 'dynamic' uses the same hardware and longest-first order but
     decides at run time: each job goes to the free device with the earliest *estimated* finish.
     """
-    devices, jobs = fleet(4.0, 0.2, 600)
+    devices, jobs = fleet(4.0, 0.2)
     counts, _ = scheduler.optimise_inventory(devices, jobs, cap)
     order = scheduler.arrival_order(jobs, seed)
     plan = {p: scheduler.dispatch(devices, counts, order, p)["assignments"] for p in ("lpt", "fifo")}
