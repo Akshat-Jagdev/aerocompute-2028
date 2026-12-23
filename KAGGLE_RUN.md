@@ -13,17 +13,21 @@ You need a Kaggle account that can use a GPU and the internet (Kaggle may ask fo
 .venv/bin/streamlit run app.py
 ```
 
-**Time.** The notebook stops starting work after `MAX_HOURS = 5`. The same grid benchmarks took about 40 minutes on the GTX 960 PC; Kaggle has not been timed.
+**What this version adds.** A multi-threaded direct CPU solver, all CPU threads for every CPU solver, 3D diffusion and a published thermal matrix against PETSc,
+and schedules tested on unseen batches. The PETSc baseline and the matrix are downloaded during the run, so keep the internet on.
+
+**Time.** The first run took 59 minutes. The new stages have not been timed on Kaggle. The notebook stops starting work after `MAX_HOURS = 5`.
 To use less quota, set `MAX_HOURS = 2`, `EXTRA_SIZES = []` or `RUN_LIVE = False` in the first code cell. Leave `PIN`, `SIZES` and `REPEATS` alone.
+If the first cell says there is no source commit yet, this copy is a draft: use the released one.
 
 **No internet?** Create the offline copy, upload it as a private Dataset, and attach it with **Add Input**. The notebook finds it and checks the same commit.
-Missing packages cannot be installed offline, so dashboard tests may fail; that is reported and does not block timing.
+Missing packages cannot be installed offline, so dashboard tests may fail; that is reported and does not block timing. PETSc, the matrix and measured dispatch are not available offline.
 
 ```bash
-git bundle create notebooks/aerocompute-989f07d.bundle main      # already made on this Mac; must contain commit 989f07d
+git bundle create notebooks/aerocompute.bundle --all      # must contain the commit named by PIN in the first cell
 ```
 
-**Second session.** If quota remains, click *Save & Run All* again later. Each version has its own log and ZIP. Rename the first download before fetching the second.
+**Earlier runs.** The summary compares this run with the first one, `kaggle-20261223T094853Z`. Each version has its own log and ZIP. Rename the first download before fetching the second.
 
 **What to expect.** The GPU may lose. If a correctness check fails, timing is blocked on purpose and the ZIP explains why. On a Tesla P100 the
 supplied PyTorch may not work; the notebook then tries a build that supports it and records both attempts.

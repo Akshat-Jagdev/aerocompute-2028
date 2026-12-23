@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from . import records, scheduler
-from .bench import ratio_ci
+from .bench import DIRECT, ratio_ci
 
 COLUMNS = ["time_utc", "git_commit", "test", "method", "backend", "dtype", "n", "status", "median_s", "ci_low_s", "ci_high_s",
            "min_s", "max_s", "stdev_s", "repeats", "iterations", "tol", "error_ratio", "l2_error", "rel_residual",
@@ -28,13 +28,14 @@ def benchmark_rows(log):
         lo, hi = res.get("median_ci95_s") or (None, None)
         row = {c: res.get(c, p.get(c)) for c in COLUMNS}
         row.update(time_utc=r["time_utc"], git_commit=r["environment"].get("git_commit"), status=r["status"],
-                   error=r["error"], ci_low_s=lo, ci_high_s=hi, times_s=res.get("times_s"))
+                   error=r["error"], ci_low_s=lo, ci_high_s=hi, times_s=res.get("times_s"), workers=res.get("workers"))
         rows.append(row)
     return sorted(rows, key=lambda x: (x["test"], x["n"], x["median_s"] or 1e9))
 
 
 def headline(rows):
     """Per grid size: best iterative CPU run, best GPU run, and the ratio with its uncertainty.
+    `direct` is the faster of the single- and multi-threaded sine transform.
 
     Uses only the runs with the most repeats at that size, so a quick trial never competes with a full run.
     """
@@ -46,8 +47,8 @@ def headline(rows):
         def best(rule):
             return min((r for r in ok if r["n"] == n and r["repeats"] == repeats and rule(r)), key=lambda r: r["median_s"], default=None)
         gpu = best(lambda r: r["backend"] in ("torch-mps", "torch-cuda"))
-        cpu = best(lambda r: r["backend"] in ("numpy", "torch-cpu") and r["method"] != "dst")
-        row = {"n": n, "cpu": cpu, "gpu": gpu, "direct": best(lambda r: r["method"] == "dst"), "cg": best(lambda r: r["method"] == "cg"),
+        cpu = best(lambda r: r["backend"] in ("numpy", "torch-cpu") and r["method"] not in DIRECT)
+        row = {"n": n, "cpu": cpu, "gpu": gpu, "direct": best(lambda r: r["method"] in DIRECT), "cg": best(lambda r: r["method"] == "cg"),
                "cpu64": best(lambda r: r["method"] == "mg" and r["dtype"] == "float64" and r["backend"] in ("numpy", "torch-cpu"))}
         if gpu and cpu:
             row["gpu_speedup"], row["gpu_speedup_ci"] = ratio_ci(cpu["times_s"], gpu["times_s"])
@@ -89,12 +90,13 @@ def markdown(log):
             "## Machine", "```json", json.dumps(env, indent=1), "```", ""]
     name = lambda r: r and f"{r['method']} {r['dtype']} {r['backend']}"
     head = headline(rows)
+    threaded = any(r["method"] == "dst-mt" for r in rows)        # older logs only have the single-threaded transform
     if head:
         out += ["## GPU against CPU at equal accuracy (measured)", "",
-                table(["n", "best iterative CPU", "ms", "best GPU", "ms", "GPU speed-up [95% CI]", "direct DST on CPU, ms"],
+                table(["n", "best iterative CPU", "ms", "best GPU", "ms", "GPU speed-up [95% CI]", "direct DST on CPU, ms", *(["DST threads"] if threaded else [])],
                       [[h["n"], name(h["cpu"]), ms(h["cpu"]["median_s"]), name(h["gpu"]), h["gpu"] and ms(h["gpu"]["median_s"]),
                         h.get("gpu_speedup") and f"{h['gpu_speedup']:.2f} [{h['gpu_speedup_ci'][0]:.2f}, {h['gpu_speedup_ci'][1]:.2f}]",
-                        h["direct"] and ms(h["direct"]["median_s"])] for h in head]), ""]
+                        h["direct"] and ms(h["direct"]["median_s"]), *([h["direct"] and (h["direct"]["workers"] or 1)] if threaded else [])] for h in head]), ""]
     again = sessions(log)
     if again:
         worst = sorted(again, key=lambda x: -abs(x["ratio"] - 1))
@@ -171,7 +173,68 @@ def markdown(log):
     for r in latest(log, "policy-estimate-error")[-1:]:
         out += ["## Wrong runtime estimates (modelled)", "", table(["noise sigma", "static plan, s", "dynamic dispatch, s", "FIFO plan, s"],
                 [[x["sigma"], *(f"{x[k]['median']:,.0f}" for k in ("static", "dynamic", "fifo static"))] for x in r["result"]["rows"]]), ""]
-    return "\n".join(out)
+    return "\n".join(out + workload_sections(log) + dispatch_sections(log))
+
+
+def workload_sections(log):
+    from . import workloads                      # imported here: workloads.py uses this module
+    out, results, references = [], latest(log, "workload"), {r["params"]["workload"]: r["result"] for r in latest(log, "workload-reference")}
+    for r in latest(log, "convergence-3d")[-1:]:
+        out += ["## 3D variable-coefficient diffusion: grid convergence (measured)", "", table(["n", "unknowns", "iterations", "error", "observed order", "independent residual"],
+                [[g["n"], g["unknowns"], g["iterations"], f"{g['error']:.3e}", g["order"] and f"{g['order']:.3f}", f"{g['true_residual']:.1e}"] for g in r["result"]["grids"]]), ""]
+    span = lambda c: f"{c['ratio']:.2f} [{c['ci'][0]:.2f}, {c['ci'][1]:.2f}]" if "ratio" in c else None
+    label = lambda r: r and f"{r['params']['method']} {r['params']['dtype']} {r['params']['backend']}"
+    compared = workloads.comparison(log)
+    if compared:
+        out += ["## Workloads without a direct-solver shortcut: CPU against GPU at equal accuracy (measured)", "",
+                "One right-hand side pays for set-up and solve. With many, only the solve matters. Ratios above 1 mean the GPU was faster.", ""]
+        for phase, title in (("total", "one right-hand side, set-up + solve"), ("solve", "many right-hand sides, solve only")):
+            out += [table(["workload", "unknowns", f"fastest CPU, {title}", "ms", "fastest GPU", "ms", "GPU speed-up [95% CI]"],
+                          [[c["workload"], c["unknowns"], label(p["cpu"]), p["cpu"] and ms(p["cpu"]["result"][phase]["median_s"]),
+                            label(p["gpu"]), p["gpu"] and ms(p["gpu"]["result"][phase]["median_s"]), span(p)] for c in compared for p in [c[phase]]]), ""]
+    for name in dict.fromkeys(r["params"]["workload"] for r in results):
+        here = [r for r in results if r["params"]["workload"] == name]
+        ok, failed = sorted((r for r in here if r["status"] == "ok"), key=lambda r: r["result"]["total"]["median_s"]), [r for r in here if r["status"] != "ok"]
+        out += [f"### {name}", ""]
+        if name in references:
+            distance = references[name]["petsc_distance"]
+            out += [f"Reference residual {references[name]['true_residual']:.1e}. "
+                    + ("Not cross-checked by PETSc." if distance is None else f"PETSc's independent answer differs by {distance:.1e} (relative)."), ""]
+        if ok:
+            out += [table(["case", "total, ms", "95% CI, ms", "set-up, ms", "solve, ms", "iterations", "error / limit", "independent residual", "memory, MB", "memory is"],
+                          [[label(r), ms(q["total"]["median_s"]), q["total"]["median_ci95_s"] and " to ".join(map(ms, q["total"]["median_ci95_s"])), ms(q["setup"]["median_s"]), ms(q["solve"]["median_s"]),
+                            q["iterations"], f"{q['error_over_limit']:.3f}", None if q["true_residual"] is None else f"{q['true_residual']:.1e}",
+                            q["memory_bytes"] and f"{q['memory_bytes'] / 1e6:.0f}", q["memory_kind"]] for r in ok for q in [r["result"]]]), ""]
+        if failed:
+            out += [table(["not timed or not accurate", "reason"], [[" ".join(str(r["params"][k]) for k in ("method", "dtype", "backend") if k in r["params"]), r["error"]] for r in failed]), ""]
+    return out
+
+
+def dispatch_sections(log):
+    out = []
+    for r in latest(log, "runtime-profile")[-1:]:
+        if r["status"] == "ok":
+            q = r["result"]
+            cells = [(name, kind) for name in q["loaded"] for kind in q["loaded"][name]]
+            mid = lambda x: ms(sorted(x)[len(x) // 2])
+            out += ["## Measured run times used for dispatch", "", f"Workers: {', '.join(f'{n} {k} ({q['solvers'][k]})' for k, n in q['workers'].items())}.", "",
+                    table(["job type", "worker", "alone, ms", "all workers busy, ms", "samples busy"],
+                          [[n, k, mid(q["solo"][n][k]), mid(q["loaded"][n][k]), len(q["loaded"][n][k])] for n, k in cells]), ""]
+            if q["not_eligible"]:
+                out += [table(["not eligible", "reason"], list(q["not_eligible"].items())), ""]
+    for r in latest(log, "dispatch-validation")[-1:]:
+        if r["status"] == "ok":
+            q = r["result"]
+            out += ["## Dispatch on held-out batches (measured)", "",
+                    f"{len(q['batches'])} batches the profile never saw, {r['params']['rounds']} rounds each. Finish time fell inside the predicted interval in "
+                    f"{q['inside_interval']} of {q['predictions']} cases (nominal {q['coverage_expected']:.0%}; rules on one batch are not independent). "
+                    f"Prediction error: median {q['median_error']:.1%}, worst {q['worst_error']:.1%}. Plans from one-at-a-time timings took "
+                    f"{q['solo_measured_over_predicted']:.2f} times as long as predicted.", "",
+                    table(["rule", "measured time / earliest finish, median", "best", "worst", "largest predicted gap to the optimum", "optimum proved"],
+                          [[k, f"{x['measured_over_greedy']:.2f}", f"{x['best_over_greedy']:.2f}", f"{x['worst_over_greedy']:.2f}",
+                            None if x["predicted_gap_to_optimum_max"] is None else f"{x['predicted_gap_to_optimum_max']:.1%}", f"{x['optimum_proved']} of {len(q['batches'])}"]
+                           for k, x in q["rules"].items()]), ""]
+    return out
 
 
 def export(log, outdir):

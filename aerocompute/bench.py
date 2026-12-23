@@ -7,6 +7,7 @@ failed, not timed.
 """
 import math
 import multiprocessing as mp
+import os
 import random
 import statistics
 import time
@@ -18,6 +19,7 @@ from . import cavity, records, solver
 
 ACCURACY = 1.05
 TARGET = 1e-4      # float32 comparison: relative L2 distance to the CPU float64 answer. Float32 stalls near 4e-5 at 2047
+DIRECT = {"dst": None, "dst-mt": len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count()}     # method: threads
 ITERATIVE = {"cg": solver.cg, "mg": solver.multigrid, "mg-refined": solver.multigrid_refined}
 ENERGY = "unavailable: no validated power instrumentation (powermetrics needs root and gives model-based estimates)"
 
@@ -52,8 +54,8 @@ def ratio_ci(slow, fast, draws=4000, seed=0):
 
 def run_solver(method, be, u0, b, tol, cycles=None):
     """Host arrays in, host array out: transfers to and from the device are part of the cost."""
-    if method == "dst":
-        return solver.dst_direct(u0, b), 1, True
+    if method in DIRECT:
+        return solver.dst_direct(u0, b, DIRECT[method]), 1, True
     if cycles:
         return float32_solve(be, u0, b, cycles), cycles, True
     u, its, converged, _ = ITERATIVE[method](be, u0, b, tol=tol, **({"max_iter": 20} if method != "cg" else {}))
@@ -66,8 +68,8 @@ def calibrate(method, be, u0, b, exact, floor):
     Returns (tol or None, error ratio). On failure the ratio is the closest of the stopping points tried;
     in float32 the error wanders once the residual stalls, so a lucky cycle may be closer than any of them.
     """
-    if method == "dst":
-        return 0.0, solver.l2_error(solver.dst_direct(u0, b), exact) / floor
+    if method in DIRECT:
+        return 0.0, solver.l2_error(solver.dst_direct(u0, b, DIRECT[method]), exact) / floor
     best = math.inf
     for exponent in range(2, 11):
         u, _, converged = run_solver(method, be, u0, b, 10.0**-exponent)
@@ -92,7 +94,7 @@ def cycles_for_target(be, u0, b, exact, floor, most=20):
 
 
 def solver_cases(n):
-    cases = [("dst", "numpy", "float64")]
+    cases = [(method, "numpy", "float64") for method in DIRECT]
     for name in available_backends():
         double = name != "torch-mps"
         if double and n <= 255:
@@ -158,6 +160,8 @@ def run_matched(log, sizes=(127, 255, 511, 1023, 2047), repeats=15, seed=2028):
                       "error_ratio": error / floor, "rel_residual": solver.true_relative_residual(u, b, u0),
                       "cold_first_call_s": case["cold"], "transfer_round_trip_s": transfer_time(be, u0),
                       "grid_bytes": int(u0.size * np.dtype(p["dtype"]).itemsize), "energy": ENERGY}
+            if p["method"] in DIRECT:
+                result["workers"] = DIRECT[p["method"]] or 1
             if p["backend"] == "torch-mps":
                 result["device_allocated_bytes"] = int(be.torch.mps.driver_allocated_memory())
             if p["backend"] == "torch-cuda":

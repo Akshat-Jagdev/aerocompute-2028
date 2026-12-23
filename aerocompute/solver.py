@@ -133,15 +133,15 @@ def eigenvalues(n):
     return 2 - 2 * np.cos(np.arange(1, n + 1) * math.pi / (n + 1))
 
 
-def dst_direct(u0, b):
+def dst_direct(u0, b, workers=None):
     """Discrete solution to roundoff by fast sine transform, O(n^2 log n), CPU float64.
 
-    The strongest baseline here, but it only works for constant coefficients on a rectangle.
+    The strongest baseline here, but it only works for constant coefficients on a rectangle. `workers`: transform threads.
     """
     from scipy.fft import dstn, idstn
     lam = eigenvalues(u0.shape[0] - 2)
     u = u0.copy()
-    u[1:-1, 1:-1] += idstn(dstn(residual(u0, b), type=1) / (lam[:, None] + lam[None, :]), type=1)
+    u[1:-1, 1:-1] += idstn(dstn(residual(u0, b), type=1, workers=workers) / (lam[:, None] + lam[None, :]), type=1, workers=workers)
     return u
 
 
