@@ -107,9 +107,12 @@ def matrix(spec, cache):
     if found != spec["sha256"]:
         raise ValueError(f"{archive} has SHA-256 {found}, expected {spec['sha256']}. Delete it to download again; do not use it.")
     name = spec["name"]
-    with tarfile.open(archive) as t:             # read members in memory: nothing is unpacked to disk
-        A = sp.csr_matrix(mmread(t.extractfile(f"{name}/{name}.mtx")), dtype=np.float64)
-        b = np.asarray(mmread(t.extractfile(f"{name}/{name}_b.mtx")), dtype=np.float64).ravel()
+    try:
+        with tarfile.open(archive) as t:         # read members in memory: nothing is unpacked to disk
+            A = sp.csr_matrix(mmread(t.extractfile(f"{name}/{name}.mtx")), dtype=np.float64)
+            b = np.asarray(mmread(t.extractfile(f"{name}/{name}_b.mtx")), dtype=np.float64).ravel()
+    except KeyError as e:
+        raise ValueError(f"{archive} does not hold a matrix and a right-hand side: {e}") from e
     A.sort_indices()
     if A.shape[0] != A.shape[1] or b.size != A.shape[0] or abs(A - A.T).max() > 1e-12 * abs(A).max() or A.diagonal().min() <= 0:
         raise ValueError(f"{name} is not symmetric with a positive diagonal and a matching right-hand side")
