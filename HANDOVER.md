@@ -1,6 +1,6 @@
 # HANDOVER
 
-**Owner:** Claude Code, 23 December 2026: Kaggle GPU benchmark notebook, on local branch `kaggle-benchmark`. Files: notebooks/, scripts/import_kaggle.py, KAGGLE_RUN.md, one line in app.py, one test, this file. **Next:** see "Kaggle benchmark notebook" below.
+**Owner:** none. Claude Code finished the Kaggle notebook on 23 December 2026, on local branch `kaggle-benchmark` (not pushed). **Next:** Akshat runs it on Kaggle and returns the ZIP; see the next section.
 **Rule from Akshat:** commit after every file save. Do not push, publish or send anything without Akshat's approval.
 
 ## State
@@ -20,6 +20,50 @@ The original starter repository is the first commit.
 Changed after the first review (22 December): five fixes (optimiser scaling, dashboard crash, newest-record order, logging of crashed
 commands, unused code), a cap check for installed hardware, scheduling on fixed hardware, and a float32 CPU against MPS benchmark.
 The scaling fix changed some modelled fleet results slightly. The study was rerun and the documents updated.
+
+## Kaggle benchmark notebook — 23 December 2026
+
+**No Kaggle run exists yet.** The notebook, importer and instructions are ready; every CUDA result is still to be measured.
+
+| File | Purpose |
+|---|---|
+| `notebooks/aerocompute_kaggle.ipynb` | The run. Measures commit `989f07d07eb23e70b68a9deab501e02adfd943df` from public `main`, unpatched, so no push is needed |
+| `KAGGLE_RUN.md` | Akshat's steps, offline fallback, how to save quota |
+| `scripts/import_kaggle.py` | Adds a returned ZIP as `results/kaggle-<run>.jsonl` and `reports/kaggle-<run>/`; refuses to overwrite |
+| `app.py`, one line | The dashboard lists any `results/kaggle-*.jsonl` |
+| `notebooks/aerocompute-989f07d.bundle` | Offline source copy, ignored by Git |
+
+**Akshat's steps:** import the notebook on Kaggle, choose a GPU (T4 if offered), internet on, *Save & Run All*, download the ZIP, return it.
+
+**Order of work in the notebook:** source check, CUDA probe that runs real operations, tests, `detect`, `converge`, `cavity`, a small CUDA `bench`, CUDA against the
+float64 direct answer, then a gate. Only if it opens: `bench` one grid at a time to 2047², `float32`, `kernel`, `profile`, a repeat with all CPU threads, `live`,
+and 4095² if predicted time and memory allow.
+
+**Expected in `aerocompute_kaggle_results.zip`, under one run folder:** `summary.md`, `experiments.jsonl`, `smoke.jsonl`, `threads.jsonl` (if run),
+`comparison_strict.csv`, `comparison_float32.csv`, `report/`, `plot_time.png`, `plot_speedup.png`, `metadata.json`, `checks.json`, `stages.jsonl` (commands, exit codes,
+time), `pytest.xml`, `reference_check.json`, `cuda_probe_1.json`, `packages_used.txt`, `nvidia_smi*.txt`, `gpu_telemetry.csv`, `git_status_before.txt` and `_after.txt`,
+`source_diff.patch` (should be empty), `notebook_cells.py`, `logs/`, `manifest.json` (SHA-256 of each file).
+
+**Checked on this Mac:** all 52 tests pass. The notebook ran from top to bottom twice in a reduced mode (Apple GPU in place of CUDA), and once with real settings, GitHub
+blocked and a fake `nvidia-smi`: it used the bundle, tried the fallback PyTorch, blocked timing and still exported. A hung command is killed with its children. The importer
+accepted a relabelled test ZIP once, refused a repeat, a quick check and altered files, and the dashboard opened the result. Those runs are not evidence and were not kept.
+
+**Still needs Kaggle:** every CUDA path, the P100 fallback install, package installs in Kaggle's image, real telemetry, CPU steal and throttling readings, the 4095² estimate, `live` on
+Linux, and total run time.
+
+**Limits:** 4095² has 7 repeats and no published counterpart. `float32` is one command, so a timeout there loses that table only. Intervals cover one session. On a shared host, CPU steal is
+recorded but cannot be removed. The manifest detects damage, not a forged ZIP.
+
+**Review checklist after the ZIP returns**
+
+1. `summary.md`: tests passed, gate open, source unchanged, no patches. Read every failed or skipped stage.
+2. `cuda_probe_*.json`: which PyTorch was used, and on which GPU.
+3. `checks.json` and `reference_check.json`: all CUDA answers within their limits.
+4. `stages.jsonl`: CPU steal or throttling. If a benchmark stage shows more than a few percent, repeat the session before quoting it.
+5. Compare the default-thread and all-thread CPU baselines. Quote the GPU against the faster one.
+6. Import, open the dashboard, and check that `git status` shows only new files.
+7. Then update README, report, case study and study guide. Quote strict and loose ratios separately, always with the direct CPU solver beside them. Keep M1 and GTX numbers as they are.
+8. Do not feed any ratio into the invented fleet, and do not call it production CFD or energy efficiency.
 
 ## Completed integration checkpoint — 23 December 2026
 

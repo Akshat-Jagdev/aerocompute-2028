@@ -65,6 +65,7 @@ The included GTX 960 log records CUDA benchmarks, float32 comparisons and cavity
 convergence/reference-validation study or live scheduling runs. This establishes recorded execution on that device,
 not coverage of every NVIDIA configuration. Use the [Windows run protocol](docs/BENCHMARK_PROVENANCE.md#record-a-future-nvidia-run)
 to record the source commit, exact CPU model, environment and commands before collecting a fresh log.
+For a free cloud GPU, use the [Kaggle notebook](notebooks/aerocompute_kaggle.ipynb) and its [instructions](KAGGLE_RUN.md). No Kaggle result has been recorded yet.
 
 ## How it fits together
 
