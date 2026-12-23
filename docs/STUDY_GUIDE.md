@@ -82,7 +82,9 @@ Each step: solve for ψ, set wall vorticity from the no-slip condition (Thom's f
 
 * Q: Why not report the raw stencil speed? *(It ignores accuracy, convergence and transfers. It is logged, but labelled as a kernel rate.)*
 * Q: The GPU is 1.13 times faster at 2047² in float32. When is that worth it? *(After about 4 solves. The first one pays for shader compilation.)*
-* Q: How would CUDA differ? *(It has float64 and separate memory. The code path exists but is **untested**.)*
+* Q: What did the GTX 960 change? *(At 2047² and strict matched accuracy it is 8.82 times faster than the fastest recorded iterative CPU method, but CPU DST is still faster: 493.38 versus 711.85 ms. These results are from a different host than the M1.)*
+* Q: Can we reproduce that Windows run exactly? *(Not from its metadata alone: the source commit and exact CPU product name are missing. A new run must capture both; see the [run protocol](BENCHMARK_PROVENANCE.md).)*
+* Exercise: explain why the 8.82× strict-accuracy ratio and 8.19× warm float32 ratio answer different questions. Then explain why neither establishes an energy saving.
 
 ## 6. Memory contention
 
@@ -124,4 +126,4 @@ schedule can beat 1/rate. That turns "looks good" into "at most this far from pe
 | "modelled, on invented hardware" | "would save a team X" |
 | "built with heavy AI assistance; I can explain and change it" | "I wrote every line" |
 | "a small 2D laminar flow solver" | "an F1 CFD code" |
-| "CUDA path written, not tested" | "supports NVIDIA" |
+| "CUDA timing recorded on GTX 960; source provenance incomplete" | "validated on all NVIDIA GPUs" |
