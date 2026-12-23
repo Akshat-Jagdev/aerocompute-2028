@@ -31,6 +31,14 @@ At 2047² it reports **8.19×** for warm solves and **3.53×** for first solves.
 strict-accuracy comparison. No power, energy, production CFD performance or hypothetical-fleet speed-up was measured.
 The GTX log contains neither a convergence/reference-validation study nor live scheduling measurements.
 
+## The Kaggle Tesla T4 run
+
+`results/kaggle-20261223T094853Z.jsonl` (98 records, head `0bda2be513f7`, nine failed float32 calibrations) and `reports/kaggle-20261223T094853Z/` come from
+`aerocompute_kaggle_results.zip`, SHA256 `b4c603166818db6565ca39b00270714a4e91a76f8fc822a2ad8cdbd924fa6561`. The same hash was printed by the notebook at the end of the run.
+Files were imported unchanged after checking the manifest, hash chain and source commit. Unlike the GTX log, it records the full commit, a clean tree before and
+after, the CPU name, driver, packages, commands and exit codes. The CPU name is as generic as the cloud provider reports it. The run was interactive.
+One file is missing, `report/manifest.json`: the notebook's export skipped it by mistake (since fixed). `metadata.json` and the log hold the same facts.
+
 ## Record a future NVIDIA run
 
 Run from a Git checkout with all intended source changes committed. Close competing workloads. Keep the full

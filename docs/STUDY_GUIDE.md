@@ -84,6 +84,9 @@ Each step: solve for ψ, set wall vorticity from the no-slip condition (Thom's f
 * Q: The GPU is 1.13 times faster at 2047² in float32. When is that worth it? *(After about 4 solves. The first one pays for shader compilation.)*
 * Q: What did the GTX 960 change? *(At 2047² and strict matched accuracy it is 8.82 times faster than the fastest recorded iterative CPU method, but CPU DST is still faster: 493.38 versus 711.85 ms. These results are from a different host than the M1.)*
 * Q: Can we reproduce that Windows run exactly? *(Not from its metadata alone: the source commit and exact CPU product name are missing. A new run must capture both; see the [run protocol](BENCHMARK_PROVENANCE.md).)*
+* Q: What did the Tesla T4 run add? *(Complete provenance, and a GPU win over iterative CPU solvers from 511² up: 8.84 times at 2047² with all CPU threads. Small grids still lose.)*
+* Q: Did the T4 beat the best CPU method? *(Not shown. It finished 1.28 times sooner than the direct solver at 2047², but that solver used one CPU thread.)*
+* Q: Why did float64 win on the T4 when float32 cycles are faster? *(Float32 needs a float64 correction on the host every cycle: about 99 ms of CPU work against 12 ms for the GPU cycle at 2047². Pure float64 stays on the GPU.)*
 * Exercise: explain why the 8.82× strict-accuracy ratio and 8.19× warm float32 ratio answer different questions. Then explain why neither establishes an energy saving.
 
 ## 6. Memory contention
@@ -126,4 +129,5 @@ schedule can beat 1/rate. That turns "looks good" into "at most this far from pe
 | "modelled, on invented hardware" | "would save a team X" |
 | "built with heavy AI assistance; I can explain and change it" | "I wrote every line" |
 | "a small 2D laminar flow solver" | "an F1 CFD code" |
+| "8.84 times faster than the best iterative CPU solver at 2047², on one Tesla T4 host" | "GPUs are 9 times faster for CFD" |
 | "CUDA timing recorded on GTX 960; source provenance incomplete" | "validated on all NVIDIA GPUs" |

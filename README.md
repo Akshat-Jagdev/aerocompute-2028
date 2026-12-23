@@ -18,7 +18,21 @@ Results and limitations: [technical report](docs/TECHNICAL_REPORT.md) · [genera
 
 ## Recorded GPU results
 
-The dashboard lets you choose Apple M1 or NVIDIA GTX 960 results. At 2047² and matched accuracy, the GTX 960
+The dashboard lets you choose Apple M1, NVIDIA GTX 960 or Kaggle Tesla T4 results.
+
+**Tesla T4, full provenance** (23 December 2026, commit `989f07d`, [summary](reports/kaggle-20261223T094853Z/summary.md)). Every ranked answer met the same error target:
+
+| Grid | GPU against the fastest iterative CPU [95%] | GPU against the direct CPU solver, one thread [95%] |
+|---|---|---|
+| 511² | 2.46× [2.33, 3.87] | 0.52× [0.44, 0.64] |
+| 1023² | 10.45× [9.93, 11.39] | 0.91× [0.80, 1.07] |
+| 2047² | 8.84× [8.62, 9.08] with all 4 CPU threads; 9.27× with the default 2 | 1.28× [1.25, 1.31] |
+| 4095² | 16.51× [16.42, 16.60], default 2 threads only | 1.54× [1.53, 1.56] |
+
+Below 511² the GPU lost. The direct solver only suits this simple problem, and a multi-threaded version of it was not measured, so the last column is not a
+claim that the GPU beats the best possible CPU code. The two largest grids were measured in one session.
+
+**GTX 960.** At 2047² and matched accuracy, the GTX 960
 is **8.82× faster than the fastest recorded iterative CPU method** (711.85 versus 6,278.26 ms; 95% interval
 7.25–9.32×). The direct CPU DST solver still finishes sooner at **493.38 ms**. The M1 result remains a near tie
 against iterative CPU at this accuracy. Hardware gains depend on the algorithm and accuracy target.
@@ -65,7 +79,7 @@ The included GTX 960 log records CUDA benchmarks, float32 comparisons and cavity
 convergence/reference-validation study or live scheduling runs. This establishes recorded execution on that device,
 not coverage of every NVIDIA configuration. Use the [Windows run protocol](docs/BENCHMARK_PROVENANCE.md#record-a-future-nvidia-run)
 to record the source commit, exact CPU model, environment and commands before collecting a fresh log.
-For a free cloud GPU, use the [Kaggle notebook](notebooks/aerocompute_kaggle.ipynb) and its [instructions](KAGGLE_RUN.md). No Kaggle result has been recorded yet.
+For a free cloud GPU, use the [Kaggle notebook](notebooks/aerocompute_kaggle.ipynb) and its [instructions](KAGGLE_RUN.md). The recorded run is in `results/kaggle-20261223T094853Z.jsonl`.
 
 ## How it fits together
 
@@ -93,7 +107,7 @@ flowchart LR
 ```
 
 Measured and modelled results never mix: no measured runtime feeds the hypothetical fleet, and no invented device appears in a
-benchmark. The GTX measurements remain separate from the invented fleet inputs.
+benchmark. The GTX and Kaggle measurements remain separate from the invented fleet inputs.
 
 ## Audit trail
 

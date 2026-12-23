@@ -23,8 +23,8 @@ single-precision target it won two of five grids, by at most 17% in any session.
 the same CPU gave a 21-fold gain over a basic one. My first schedules were also up to 2.9 times too optimistic, until I timed jobs under
 realistic load. The flow solver agrees with a published reference solution.
 
-A separate GTX 960 log records an 8.82-fold gain over the fastest recorded iterative CPU method at the largest grid and matched accuracy;
-the direct CPU solver still finishes faster. That Windows run lacks an exact source commit and CPU product name.
+On a cloud Tesla T4 the picture changed: at the same accuracy and a 2047 by 2047 grid, the GPU was 8.8 times as fast as the best iterative CPU solver.
+It lost on small grids, and I have not yet compared it with a multi-threaded version of the direct CPU solver. The commit, machine and commands are recorded.
 
 It is a small 2D study, not production CFD. I built it with substantial help from AI tools. The
 question, the constraints and the decision to report an unflattering result were mine, and I would welcome questions about any part.

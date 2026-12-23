@@ -56,11 +56,15 @@ and matched accuracy (711.85 versus 6,278.26 ms). Direct CPU DST is faster still
 lesson to choose the algorithm before the hardware. The Windows log lacks an exact source commit and CPU product name;
 see the [evidence limits](BENCHMARK_PROVENANCE.md) and [GTX tables](../reports/gtx960/report.md).
 
+A second run on a cloud **Tesla T4** closes those gaps: exact commit, machine and commands are recorded, and all accuracy checks passed first. At 2047² the GPU was
+**8.84×** as fast as the fastest iterative CPU method using all four CPU threads. It also finished 1.28× sooner than the direct solver, but that solver ran on one
+thread, so this is not yet a win over the best CPU method. Below 511² the GPU lost. [Summary](../reports/kaggle-20261223T094853Z/summary.md).
+
 ## Not shown
 
 * No NVIDIA convergence/reference-validation study or live scheduling measurement in the supplied GTX log.
 * No energy or power measurement.
 * No 3D, turbulent or vehicle flow, and no claim about any team's systems or about FIA compliance.
 
-**Next:** repeat the NVIDIA experiment with complete source and machine provenance and a second timing session.
+**Next:** test a multi-threaded direct CPU solver and repeat the Tesla T4 run in a second full session.
 Details: [technical report](TECHNICAL_REPORT.md).

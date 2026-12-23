@@ -8,6 +8,7 @@ At 2047² and the strict matched-accuracy target, the GTX solve is 711.85 ms ver
 recorded iterative CPU: **8.82× [7.25, 9.32]**. Direct CPU DST still wins at **493.38 ms**.
 The GTX source commit and exact CPU product name were not captured; see [provenance and run protocol](BENCHMARK_PROVENANCE.md).
 This addition is recorded evidence, not an independent rerun on NVIDIA hardware.
+A Kaggle Tesla T4 run with complete provenance followed the same day: see section 3a.
 
 ## Summary
 
@@ -109,6 +110,38 @@ This target is loose: at 2047² it is nearly 80 times the grid's own error, so i
 The direct solver works only for constant coefficients on a simple box, so it cannot replace multigrid in general. It is included
 because leaving out the strongest baseline would flatter the GPU.
 
+## 3a. Tesla T4 on Kaggle, with complete provenance
+
+23 December 2026, run `20261223T094853Z`, unmodified commit `989f07d`. Intel Xeon at 2.00 GHz (4 logical CPUs, 2 PyTorch threads by default), one Tesla T4,
+driver 580.178.04, PyTorch 2.11.0+cu130. All 51 tests, both reference studies and the CUDA checks against the CPU float64 answer passed before timing.
+No CPU steal was recorded. [Full summary](../reports/kaggle-20261223T094853Z/summary.md).
+
+| Grid | Best iterative CPU, ms | Best GPU, ms | GPU speed-up [95%] | CPU direct solver, ms | GPU against direct [95%] |
+|---|---|---|---|---|---|
+| 127² | 5.24 | 12.14 | 0.43 [0.37, 0.44] | 1.16 | 0.10 [0.08, 0.10] |
+| 255² | 18.00 | 22.43 | 0.80 [0.68, 0.97] | 4.44 | 0.20 [0.15, 0.24] |
+| 511² | 91.26 | 37.04 | 2.46 [2.33, 3.87] | 19.17 | 0.52 [0.44, 0.64] |
+| 1023² | 797.48 | 76.33 | 10.45 [9.93, 11.39] | 69.60 | 0.91 [0.80, 1.07] |
+| 2047² | 2,610.18 | 281.62 | 9.27 [9.17, 9.33] | 359.76 | 1.28 [1.25, 1.31] |
+| 4095² | 19,771.44 | 1,197.21 | 16.51 [16.42, 16.60] | 1,844.61 | 1.54 [1.53, 1.56] |
+
+**CPU threads.** With all 4 threads the 2047² speed-up falls to **8.84 [8.62, 9.08]**, which is the figure to quote. 4095² was not repeated with 4 threads.
+
+**Direct solver.** This is the first recorded case where the GPU finished before it. The project runs the sine transform on one CPU thread, and a
+multi-threaded version was not measured, so this does not show that the GPU beats the best CPU method.
+
+**Precision decides the result.** The winning GPU solver uses float64 throughout. Float32 with float64 correction on the host was only 2.03 times faster on the GPU than
+on the CPU at 2047², because one host step takes 99 ms against 12 ms for the GPU cycle. Float32 alone missed the target from 1023² upwards on every backend.
+
+**Loose float32 target.** At 2047², 7.86 [7.62, 8.27] warm and 1.88 [1.85, 1.94] for the first solve in a new process. This is a different, easier target.
+
+**Real schedules.** GPU only finished the batch in 9.41 s, the best hybrid plan in 12.16 s and the best CPU-only plan in 14.77 s. Unlike on the M1, the GPU helped, and sharing
+the work with the CPUs was worse than leaving them out. Plans from one-at-a-time timings that used CPU workers were again 2.3 to 3.0 times too optimistic. With four
+workers a 127² job slowed 8.95 times; the cause was not investigated.
+
+**Repeatability.** An earlier, partial session on another T4 gave 2.6 at 511² and 10.0 at 1023². It is known only from its printed output and is not in the log.
+2047² and 4095² were measured in one session.
+
 ## 4. Schedules executed on the machine
 
 A batch of Poisson jobs ran on four CPU workers and the GPU, five rounds per plan.
@@ -174,8 +207,8 @@ average job about 20% longer.
 
 ## 6. Limitations
 
-* **Limited hardware coverage.** The main study uses one M1 laptop. The added GTX 960 snapshot uses a separate Windows host; neither establishes data-centre GPU performance.
-* **Incomplete NVIDIA provenance and coverage.** CUDA timing is now recorded on GTX 960, but the exact source commit and CPU model are missing. Its log has no convergence/reference-validation study or live scheduling runs.
+* **Limited hardware coverage.** One M1 laptop, one Windows PC with a GTX 960 and one shared cloud host with a Tesla T4, an older data-centre GPU. None represents current data-centre hardware.
+* **Incomplete GTX 960 provenance and coverage.** Its CUDA timing is recorded, but the exact source commit and CPU model are missing. Its log has no convergence/reference-validation study or live scheduling runs.
 * **Laptop conditions.** All sessions ran on one day. Battery and mains gave the same picture. At 2047² and full accuracy the GPU's
   1.01 to 1.02 is too small to call a useful win. Temperature and clock speed were not recorded.
 * **Power and energy are unavailable.** TDP is a rating, not consumption, and is never converted.
@@ -187,9 +220,8 @@ average job about 20% longer.
 
 ## 7. Next experiment
 
-Repeat the NVIDIA measurements from a committed checkout with the exact CPU model, driver, dependency versions and
-command transcript recorded, using the [run protocol](BENCHMARK_PROVENANCE.md). Repeat in a separate session and compare
-against both iterative CPU and direct DST. Keep measured timings separate from the invented fleet: the recorded GTX ratios
+Run the direct sine-transform solver with several CPU threads, repeat 4095² with all CPU threads, and repeat the T4 run in a second full session. Then the
+comparison with the strongest CPU method would be fair at every size. Keep measured timings separate from the invented fleet: the recorded ratios
 do not establish the hardware ratings or workload behaviour needed to substitute them into section 5.
 
 ## Reproduce

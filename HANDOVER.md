@@ -1,6 +1,6 @@
 # HANDOVER
 
-**Owner:** none. Claude Code finished the Kaggle notebook on 23 December 2026, on local branch `kaggle-benchmark` (not pushed). **Next:** Akshat runs it on Kaggle and returns the ZIP; see the next section.
+**Owner:** none. Claude Code imported the Kaggle Tesla T4 run on 23 December 2026, on local branch `kaggle-benchmark` (not pushed). **Next:** Akshat reviews and decides on a push; the open measurement is a multi-threaded direct CPU solver.
 **Rule from Akshat:** commit after every file save. Do not push, publish or send anything without Akshat's approval.
 
 ## State
@@ -23,7 +23,10 @@ The scaling fix changed some modelled fleet results slightly. The study was reru
 
 ## Kaggle benchmark notebook — 23 December 2026
 
-**No Kaggle run exists yet.** The notebook, importer and instructions are ready; every CUDA result is still to be measured.
+**Run `20261223T094853Z` is imported** (Tesla T4, 59 minutes, every stage ok, gate open, source clean): `results/kaggle-20261223T094853Z.jsonl`, `reports/kaggle-20261223T094853Z/`.
+Checklist items 1 to 8 below were done, and README, technical report 3a, provenance, case study, study guide and application draft were updated. M1 and GTX files are unchanged.
+Quote **8.84 [8.62, 9.08]** at 2047² (all CPU threads) against iterative CPU solvers. Do not claim a win over the best CPU method: `dst_direct` uses one thread.
+Open: threaded direct solver, 4095² with all CPU threads, a second full session. The text below was written before the run.
 
 | File | Purpose |
 |---|---|
