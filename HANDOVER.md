@@ -1,6 +1,6 @@
 # HANDOVER
 
-**Owner:** none. Claude Code imported the Kaggle Tesla T4 run on 23 December 2026, and pushed it to public `main` with Akshat's approval. **Next:** the open measurement is a multi-threaded direct CPU solver.
+**Owner:** Claude Code, 23 December 2026: v1.0 candidate on local branch `v1-candidate` (3D diffusion and sparse workloads, PETSc baseline, measured dispatch, CI, claims check). Owns aerocompute/, tests/, configs/, schemas/, env/, .github/, docs/ and the notebook. **Next:** Codex reviews when this line says so.
 **Rule from Akshat:** commit after every file save. Do not push, publish or send anything without Akshat's approval.
 
 ## State

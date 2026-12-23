@@ -1,0 +1,10 @@
+# CPU baseline solver, kept apart from the PyTorch environment. Create it with:
+#   micromamba create -y -p .petsc -f env/petsc.yml
+name: petsc
+channels: [conda-forge]
+dependencies:
+  - python=3.12
+  - petsc4py=3.26.2
+  - petsc=3.26.2=*real*
+  - numpy
+  - mpich

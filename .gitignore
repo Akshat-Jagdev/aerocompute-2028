@@ -6,3 +6,5 @@ __pycache__/
 docs/regulation/*.pdf
 # offline copy of this repository for Kaggle, see KAGGLE_RUN.md
 notebooks/*.bundle
+.petsc/
+.data/
