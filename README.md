@@ -16,9 +16,21 @@ Results and limitations: [technical report](docs/TECHNICAL_REPORT.md) · [genera
 > Independent research prototype by Akshat Jagdev, built with heavy AI assistance. Not affiliated with or endorsed by Ferrari, the
 > FIA or any team. No car geometry, team data or aerodynamic results. Not a compliance tool.
 
+## Recorded GPU results
+
+The dashboard lets you choose Apple M1 or NVIDIA GTX 960 results. At 2047² and matched accuracy, the GTX 960
+is **8.82× faster than the fastest recorded iterative CPU method** (711.85 versus 6,278.26 ms; 95% interval
+7.25–9.32×). The direct CPU DST solver still finishes sooner at **493.38 ms**. The M1 result remains a near tie
+against iterative CPU at this accuracy. Hardware gains depend on the algorithm and accuracy target.
+
+[GTX 960 tables](reports/gtx960/report.md) · [Evidence limits and future run protocol](docs/BENCHMARK_PROVENANCE.md).
+The GTX run lacks an exact CPU product name and source commit; its recorded environment and timings are supplied
+experiment evidence, not an independently reproduced Windows run. No power or energy measurement is included.
+
 ## Run it
 
-Needs Python 3.12 and [uv](https://docs.astral.sh/uv/). Tested on macOS with an Apple M1 (8 GB).
+The local setup below uses Python 3.12 and [uv](https://docs.astral.sh/uv/) on macOS with an Apple M1 (8 GB).
+The separate Windows GTX 960 log records Python 3.13.14 and different package versions; see its [provenance notes](docs/BENCHMARK_PROVENANCE.md).
 
 ```bash
 uv venv --python 3.12 .venv
@@ -48,9 +60,11 @@ L="--log results/mine.jsonl"
 
 In zsh, write `${=L}` instead of `$L`, or paste the option by hand.
 
-### NVIDIA: written, never tested
-On a CUDA machine, install a CUDA build of PyTorch and run the same commands. `torch-cuda` is detected automatically, and
-the GPU tests run against it. Until someone does that, treat CUDA support as unverified.
+### NVIDIA results and reproduction
+The included GTX 960 log records CUDA benchmarks, float32 comparisons and cavity timing. It does not contain a
+convergence/reference-validation study or live scheduling runs. This establishes recorded execution on that device,
+not coverage of every NVIDIA configuration. Use the [Windows run protocol](docs/BENCHMARK_PROVENANCE.md#record-a-future-nvidia-run)
+to record the source commit, exact CPU model, environment and commands before collecting a fresh log.
 
 ## How it fits together
 
@@ -78,12 +92,12 @@ flowchart LR
 ```
 
 Measured and modelled results never mix: no measured runtime feeds the hypothetical fleet, and no invented device appears in a
-benchmark.
+benchmark. The GTX measurements remain separate from the invented fleet inputs.
 
 ## Audit trail
 
-Every run, including failures that Python can catch, is appended to `results/experiments.jsonl` with its parameters, environment, code commit and a hash
-of the previous record. A process killed by the system leaves no record. `verify` detects edits, reordering and deletions in the middle. It cannot detect someone rewriting the whole
+Every run, including failures that Python can catch, is appended to `results/experiments.jsonl` with its parameters, environment, code commit when available, and a hash
+of the previous record. The imported GTX records have no source commit; a valid chain verifies their internal consistency, not their provenance. A process killed by the system leaves no record. `verify` detects edits, reordering and deletions in the middle. It cannot detect someone rewriting the whole
 file, or removing the newest lines unless the last hash was noted elsewhere (`reports/manifest.json` records it).
 
 ## More
