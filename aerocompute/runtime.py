@@ -154,7 +154,7 @@ def measure(pool, names, repeats, rng):
 def runtime(profile, name, kind, basis="loaded"):
     """Median seconds, interpolated in log(n) between measured cube sizes. Never extrapolated. None if this kind cannot run it.
 
-    Interpolation is a weak substitute for a measurement: the Apple GPU is 3 to 8 times slower at some sizes than at their neighbours.
+    Interpolation is a weak substitute for a measurement: the Apple GPU was roughly 3 to 6 times slower at some sizes than at nearby ones.
     """
     table = profile[basis]
     if name in table:

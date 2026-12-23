@@ -155,7 +155,8 @@ def test_plan_interval_and_optimum():
     p = runtime.plan(profile(ratios=[1.1, 0.9, 1.3]), batch)
     assert p["interval_s"] == pytest.approx([0.9 * p["predicted_s"], 1.3 * p["predicted_s"]]) and p["coverage"] == 0.5
     assert p["optimum_s"] <= p["predicted_s"] * (1 + 1e-9)
-    assert runtime.plan(profile(), batch)["interval_s"] is None
+    assert runtime.plan(profile(), batch)["interval_s"] is None and p["estimated"] == []
+    assert runtime.plan(profile(), [{"type": "diffusion3d-15", "count": 1}, *batch])["estimated"] == ["diffusion3d-15"]
 
 
 def test_slots_reach_workers_that_can_run_the_job():
