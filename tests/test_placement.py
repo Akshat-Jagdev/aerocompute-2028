@@ -225,3 +225,59 @@ def test_zero_capacity_and_absent_memory_rows():
     for name in ("m", "diffusion3d-15", "diffusion3d-20"):
         with pytest.raises(Infeasible, match="memory need unknown"):
             runtime.problem(p, [dict(job, type=name)])
+
+
+def test_cli_withholds_mixed_rule_interval(monkeypatch, capsys):
+    from aerocompute import __main__ as cli
+
+    record = dict(params={}, result=profile(ratios=[0.9, 1.1]), status="ok", time_utc="", environment={})
+    monkeypatch.setattr(cli, "expect", lambda *_: {"jobs": [{"type": "m", "count": 1}]})
+    monkeypatch.setattr(cli.report, "latest", lambda *_: [record])
+    monkeypatch.setattr(cli.records, "environment", lambda: {})
+    cli.show_plan(None, "optimised", None)
+    assert "aims to cover" not in capsys.readouterr().out
+    record["params"]["coverage_batches"] = 3
+    cli.show_plan(None, "optimised", None)
+    assert "exchangeable single runs" in capsys.readouterr().out
+
+
+def test_dispatch_executes_solo_queues_and_scores_separate_single_runs(monkeypatch):
+    # Force opposite choices. The fake executor returns call indices so we can trace
+    # which queue was sent for each observation, without timing or writing a log.
+    calls = []
+    class Pool:
+        workers = [SimpleNamespace(kind=k) for k in ("cpu", "gpu")]
+        solvers, unsuitable = {}, {}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def prepare(self, *args):
+            pass
+
+        def execute(self, queues):
+            calls.append(queues)
+            return len(calls), []
+
+    name = "diffusion3d-10"
+    solo = {name: {"cpu": [1], "gpu": [10]}}
+    loaded = {name: {"cpu": [10], "gpu": [1]}}
+    monkeypatch.setattr(runtime, "Pool", lambda _: Pool())
+    monkeypatch.setattr(runtime, "measure", lambda *_: (solo, loaded, {name: {}}))
+    monkeypatch.setattr(runtime, "memory_limits", lambda _: {})
+    monkeypatch.setattr(runtime.records, "environment", lambda: {})
+    monkeypatch.setattr(runtime.records, "append", lambda *a, **kw: None)
+    config = dict(seed=1, profile_sizes=[10], matrices=[], estimated_sizes=[], cpu_workers=1,
+                  repeats=1, calibration_batches=2, coverage_batches=2, held_out_batches=1, rounds=2, batch_jobs=1)
+    p, result = runtime.run(None, config)
+    assert p["ratios"] == [1, 2]
+    assert [c["time_s"] for c in result["coverage_runs"]] == [3, 4]
+    assert calls[:4] == [[[], [name]]] * 4
+    assert len(calls) == 4 + 2 * (len(runtime.RULES) + 1)
+    rules = result["batches"][0]["rules"]
+    for rule in (runtime.SOLO, "optimised"):
+        expected = [[name], []] if rule == runtime.SOLO else [[], [name]]
+        assert [calls[t - 1] for t in rules[rule]["times_s"]] == [expected] * 2

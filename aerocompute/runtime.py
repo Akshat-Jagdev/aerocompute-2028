@@ -6,7 +6,7 @@ validate  coverage: fresh random batches, one run each, same rule. Rules: other 
 plan      the tool itself: a batch file in, a placement with a time interval out
 
 The interval is split conformal prediction. With c calibration batches, a new ratio falls between the smallest and largest with
-probability (c - 1) / (c + 1), IF it is exchangeable with them: same batch generator, same rule, one run, machine in the same state.
+probability at least (c - 1) / (c + 1) (exact without ties), IF it is exchangeable with them: same batch generator, same rule, one run, machine in the same state.
 So the interval is given for the optimised rule only, and real batches unlike the random ones have no guarantee.
 """
 import json

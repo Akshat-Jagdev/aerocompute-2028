@@ -108,7 +108,11 @@ def show_plan(path, rule, log):
     record, here = found[-1], records.environment()
     if any(record["environment"].get(k) != here.get(k) for k in ("cpu", "cuda_device")):
         print("WARNING: this profile was measured on another machine", file=sys.stderr)
-    p = runtime.plan(record["result"], batch, rule)
+    profile = record["result"]
+    if "coverage_batches" not in record["params"]:
+        print("Legacy calibration: interval withheld. Reprofile with measure-dispatch for a single-rule interval.")
+        profile = profile | {"ratios": []}
+    p = runtime.plan(profile, batch, rule)
     print(f"profile of {record['time_utc']} on {record['environment'].get('cpu')}, rule: {rule}")
     slots = {}
     for a in p["assignments"]:
@@ -116,9 +120,9 @@ def show_plan(path, rule, log):
     for (slot, device), names in sorted(slots.items()):
         print(f"  worker {slot} ({device}): " + ", ".join(f"{names.count(n)} x {n}" for n in dict.fromkeys(names)))
     print(f"predicted finish {p['predicted_s']:.2f} s"
-          + (f", interval {p['interval_s'][0]:.2f} to {p['interval_s'][1]:.2f} s (aims to cover {p['coverage']:.0%} of batches, if they resemble the random calibration batches)" if p["interval_s"] else ""))
+          + (f", interval {p['interval_s'][0]:.2f} to {p['interval_s'][1]:.2f} s (aims to cover {p['coverage']:.0%} of batches, assuming exchangeable single runs under the same workload distribution and machine conditions)" if p["interval_s"] else ""))
     if p["estimated"]:
-        print(f"NOTE: never timed or checked for accuracy, estimated from neighbouring sizes and possibly several times off: {', '.join(sorted(set(p['estimated'])))}")
+        print(f"NOTE: no timing profile, accuracy not guaranteed, estimated from neighbouring sizes and possibly several times off: {', '.join(sorted(set(p['estimated'])))}")
     print(f"exact optimum under the same run times {p['optimum_s']:.2f} s" if p["optimum_s"] else "exact optimum: not proved for this batch")
 
 
