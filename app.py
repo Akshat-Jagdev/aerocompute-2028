@@ -64,7 +64,7 @@ with tabs[0]:
         if big.get("gpu_speedup"):
             lo, hi = big["gpu_speedup_ci"]
             c1.metric(f"GPU against best CPU multigrid, {big['n']}² grid", f"{big['gpu_speedup']:.2f}x", f"95% interval {lo:.2f} to {hi:.2f}", delta_color="off", delta_arrow="off")
-            c2.metric("Direct CPU solver against the GPU", f"{big['gpu']['median_s'] / big['direct']['median_s']:.1f}x faster", "constant coefficients on a square only", delta_color="off", delta_arrow="off")
+            c2.metric(f"Direct CPU solver speed against the GPU, {big['n']}² grid", f"{big['gpu']['median_s'] / big['direct']['median_s']:.2f}x", "one CPU thread, constant coefficients on a square only", delta_color="off", delta_arrow="off")
         with_cg = [h for h in head if h["cg"] and h["cpu64"]]
         if with_cg:
             h = with_cg[-1]
