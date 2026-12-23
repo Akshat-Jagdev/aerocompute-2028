@@ -102,6 +102,8 @@ def read(path):
 
 def verify(path):
     """Returns (ok, message)."""
+    if not Path(path).exists():
+        return False, f"no log at {path}"
     prev = GENESIS
     try:
         records = read(path)
@@ -139,9 +141,10 @@ def append(path, kind, params, result=None, status="ok", error=None, env=None):
     """kind e.g. 'benchmark'; status 'ok' | 'failed' (failures are records too)."""
     if status not in ("ok", "failed"):
         raise ValueError("status must be 'ok' or 'failed'")
-    ok, message = verify(path)
-    if not ok:
-        raise RuntimeError(f"refusing to append to a damaged log: {message}")
+    if Path(path).exists():
+        ok, message = verify(path)
+        if not ok:
+            raise RuntimeError(f"refusing to append to a damaged log: {message}")
     rec = {
         "schema_version": VERSION,
         "time_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),

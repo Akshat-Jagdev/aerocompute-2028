@@ -209,6 +209,7 @@ def test_failure_reports_the_best_checkpoint_not_the_last(tmp_path, monkeypatch)
 
 def test_log_without_a_final_newline_survives_an_append(tmp_path):
     log = tmp_path / "l.jsonl"
+    assert not records.verify(log)[0]
     records.append(log, "x", {}, env={})
     log.write_text(log.read_text().rstrip("\n"))
     records.append(log, "x", {}, env={})
