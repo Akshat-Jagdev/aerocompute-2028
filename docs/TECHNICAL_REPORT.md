@@ -2,6 +2,13 @@
 
 AeroCompute 2028 · 22 December 2026 · measured on one Apple M1 MacBook Air (8 GB, 7-core GPU), on mains power for section 3's timing tables, on battery for the rest
 
+The original sections below describe the M1 study. A separate Windows GTX 960 snapshot was added on
+23 December; its [generated report](../reports/gtx960/report.md) is kept separate from the M1 tables.
+At 2047² and the strict matched-accuracy target, the GTX solve is 711.85 ms versus 6,278.26 ms for the fastest
+recorded iterative CPU: **8.82× [7.25, 9.32]**. Direct CPU DST still wins at **493.38 ms**.
+The GTX source commit and exact CPU product name were not captured; see [provenance and run protocol](BENCHMARK_PROVENANCE.md).
+This addition is recorded evidence, not an independent rerun on NVIDIA hardware.
+
 ## Summary
 
 From 2028 the F1 rules cap the rated thermal design power (TDP) of installed CFD processors at 125 kW and allow GPUs
@@ -167,8 +174,8 @@ average job about 20% longer.
 
 ## 6. Limitations
 
-* **One small machine with shared memory.** Nothing here predicts a data-centre GPU, which has float64 and its own fast memory.
-* **CUDA is written but untested.** I had no NVIDIA hardware.
+* **Limited hardware coverage.** The main study uses one M1 laptop. The added GTX 960 snapshot uses a separate Windows host; neither establishes data-centre GPU performance.
+* **Incomplete NVIDIA provenance and coverage.** CUDA timing is now recorded on GTX 960, but the exact source commit and CPU model are missing. Its log has no convergence/reference-validation study or live scheduling runs.
 * **Laptop conditions.** All sessions ran on one day. Battery and mains gave the same picture. At 2047² and full accuracy the GPU's
   1.01 to 1.02 is too small to call a useful win. Temperature and clock speed were not recorded.
 * **Power and energy are unavailable.** TDP is a rating, not consumption, and is never converted.
@@ -180,9 +187,10 @@ average job about 20% longer.
 
 ## 7. Next experiment
 
-Run the same commands on one NVIDIA GPU with float64. That removes the two limits identified above, host-side double precision and
-shared memory, and replaces the invented speed-up in section 5 with a measured one. The result that would change my mind: a speed-up
-at equal accuracy below the device's TDP ratio to its host CPU.
+Repeat the NVIDIA measurements from a committed checkout with the exact CPU model, driver, dependency versions and
+command transcript recorded, using the [run protocol](BENCHMARK_PROVENANCE.md). Repeat in a separate session and compare
+against both iterative CPU and direct DST. Keep measured timings separate from the invented fleet: the recorded GTX ratios
+do not establish the hardware ratings or workload behaviour needed to substitute them into section 5.
 
 ## Reproduce
 
