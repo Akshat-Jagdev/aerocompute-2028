@@ -152,7 +152,10 @@ def measure(pool, names, repeats, rng):
 
 
 def runtime(profile, name, kind, basis="loaded"):
-    """Median seconds, interpolated in log(unknowns) between measured cube sizes. Never extrapolated. None if this kind cannot run it."""
+    """Median seconds, interpolated in log(n) between measured cube sizes. Never extrapolated. None if this kind cannot run it.
+
+    Interpolation is a weak substitute for a measurement: the Apple GPU is 3 to 8 times slower at some sizes than at their neighbours.
+    """
     table = profile[basis]
     if name in table:
         return statistics.median(table[name][kind]) if kind in table[name] else None
@@ -213,7 +216,8 @@ def plan(profile, batch, rule="optimised", seed=0):
     """Placement plus a finish-time interval. The exact optimum is added when the batch is small enough to prove it."""
     devices, counts, jobs = problem(profile, batch)
     r = place(devices, counts, jobs, rule, seed)
-    out = {"predicted_s": r["makespan_s"], "assignments": r["assignments"], "interval_s": None, "optimum_s": None}
+    out = {"predicted_s": r["makespan_s"], "assignments": r["assignments"], "interval_s": None, "optimum_s": None,
+           "estimated": [j.name for j in jobs if j.name not in profile["loaded"]]}
     if profile.get("ratios"):
         out["interval_s"] = [r["makespan_s"] * min(profile["ratios"]), r["makespan_s"] * max(profile["ratios"])]
         out["coverage"] = (len(profile["ratios"]) - 1) / (len(profile["ratios"]) + 1)

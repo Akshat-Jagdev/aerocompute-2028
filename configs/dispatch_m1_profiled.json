@@ -1,0 +1,21 @@
+{
+ "schema": "aerocompute/dispatch.v1",
+ "profile_sizes": [
+  31,
+  47,
+  63,
+  79
+ ],
+ "calibration_sizes": [],
+ "held_out_sizes": [],
+ "matrices": [
+  "thermal1.json"
+ ],
+ "cpu_workers": 3,
+ "repeats": 5,
+ "calibration_batches": 19,
+ "batch_jobs": 14,
+ "held_out_batches": 5,
+ "rounds": 3,
+ "seed": 2030
+}

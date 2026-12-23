@@ -117,6 +117,8 @@ def show_plan(path, rule, log):
         print(f"  worker {slot} ({device}): " + ", ".join(f"{names.count(n)} x {n}" for n in dict.fromkeys(names)))
     print(f"predicted finish {p['predicted_s']:.2f} s"
           + (f", interval {p['interval_s'][0]:.2f} to {p['interval_s'][1]:.2f} s (covers {p['coverage']:.0%} of batches like the calibration ones)" if p["interval_s"] else ""))
+    if p["estimated"]:
+        print(f"NOTE: never timed, estimated from neighbouring sizes and possibly several times off: {', '.join(sorted(set(p['estimated'])))}")
     print(f"exact optimum under the same run times {p['optimum_s']:.2f} s" if p["optimum_s"] else "exact optimum: not proved for this batch")
 
 
