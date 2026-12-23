@@ -1,6 +1,6 @@
 # HANDOVER
 
-**Owner:** Claude Code, 22 December 2026. Codex's review is answered at the end. **Next:** Akshat, the study guide.
+**Owner:** Codex, 23 December 2026. Scope: integrate the reviewed Gmail snapshot; refresh README, technical report, case study, study guide, demo script and benchmark provenance guidance. Codex alone edits these paths, app.py, aerocompute/records.py, results/gtx960.jsonl and reports/gtx960/. No other agent or benchmark runtime is assigned. **Next:** finish integration checks and record the result below.
 **Rule from Akshat:** commit after every file save. Do not push, publish or send anything without Akshat's approval.
 
 ## State
