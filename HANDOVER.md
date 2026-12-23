@@ -1,6 +1,8 @@
 # HANDOVER
 
-**Owner:** Claude Code, 23 December 2026: v1.0 candidate on local branch `v1-candidate` (3D diffusion and sparse workloads, PETSc baseline, measured dispatch, CI, claims check). Owns aerocompute/, tests/, configs/, schemas/, env/, .github/, docs/ and the notebook. **Next:** Codex reviews when this line says so.
+**Owner:** Claude Code, 23 December 2026: v1.0 candidate on local branch `v1-candidate`. Four Claude subagents work in parallel, one owner per file:
+(A) records.py, `__main__.py`, doctor.py, schemas/, configs/. (B) tests/test_workloads.py, tests/test_placement.py. (C) solver.py, bench.py, report.py, app.py, notebooks/, KAGGLE_RUN.md.
+(D) .github/, env/, requirements*. Lead: elliptic.py, workloads.py, runtime.py, claims.py, docs/, this file, and every timing run. **Next:** Codex reviews when this line says so.
 **Rule from Akshat:** commit after every file save. Do not push, publish or send anything without Akshat's approval.
 
 ## State
