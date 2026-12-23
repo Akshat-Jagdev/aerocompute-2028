@@ -173,3 +173,13 @@ Codex's sandbox.
 | 7. Bandwidth as cause | Reworded as the likely reason |
 | Low: aborts not logged | README reworded. No supervising launcher was added |
 | Note under claim 7: 39x mixes precision | Now 21x at equal precision everywhere |
+
+## Recruiter sharing — 23 December 2026
+
+Owner: Codex. Akshat requested a push, then clarified that the project should be shareable with recruiters.
+Created public repository https://github.com/Akshat-Jagdev/aerocompute-2028 and configured origin.
+Updated docs/APPLICATION_DRAFT.md with that link and the qualified GTX result; it remains an unsent draft.
+Tracked-file inventory and common credential-pattern scan found no matching credential; ignored FIA PDF and virtualenv excluded.
+No implementation changes or new tests needed after the previously verified 51-test integration.
+This checkpoint is committed immediately, followed by push of main and remote-head verification. No recruiter message is authorised or sent.
+Usage telemetry unavailable; publication milestone checkpoint saved. Next owner: Akshat shares the repository link.
