@@ -1,18 +1,18 @@
 # HANDOVER
 
-**Owner:** Codex, 23 December 2026. Scope: integrate the reviewed Gmail snapshot; refresh README, technical report, case study, study guide, demo script and benchmark provenance guidance. Codex alone edits these paths, app.py, aerocompute/records.py, results/gtx960.jsonl and reports/gtx960/. No other agent or benchmark runtime is assigned. **Next:** finish integration checks and record the result below.
+**Owner:** Codex, 23 December 2026; integration and documentation complete. **Next:** Akshat studies the updated explanation; a future NVIDIA run should capture complete provenance using docs/BENCHMARK_PROVENANCE.md. No active editor or benchmark runtime remains.
 **Rule from Akshat:** commit after every file save. Do not push, publish or send anything without Akshat's approval.
 
 ## State
 
-Phases 0 to 5 are done on the available hardware. 51 tests pass. The log verifies. Local commits only, no remote.
+Phases 0 to 5 are done on the available hardware. 51 tests pass after integrating the GTX snapshot. All three logs verify. Local commits only, no push or publication.
 The original starter repository is the first commit.
 
 | Success criterion | Result |
 |---|---|
 | Observed order close to 2, checked against an exact solution | Met |
 | Flow solver agrees with a published reference | Met at Re = 100. Re = 400 only against the 1982 tables |
-| CPU and GPU timed at equal accuracy, twice | Met on Apple M1. CUDA blocked: no hardware |
+| CPU and GPU timed at equal accuracy, twice | Repeated on Apple M1; separate GTX 960 timing snapshot added, with incomplete source provenance |
 | Scheduler compared with exact optima and a lower bound | Met, on invented devices |
 | Schedules executed for real | Met on one laptop |
 | Measured power or energy | Unavailable: no validated instrument |
@@ -20,6 +20,38 @@ The original starter repository is the first commit.
 Changed after the first review (22 December): five fixes (optimiser scaling, dashboard crash, newest-record order, logging of crashed
 commands, unused code), a cap check for installed hardware, scheduling on fixed hardware, and a float32 CPU against MPS benchmark.
 The scaling fix changed some modelled fleet results slightly. The study was rerun and the documents updated.
+
+## Completed integration checkpoint — 23 December 2026
+
+Owner: Codex alone. User authorised integration and documentation after the snapshot review. Initial working tree was
+clean at 81657f0. No Claude runtime or overlapping edits were used. Earlier review ownership and CUDA-unavailable
+statements below are historical; this checkpoint describes the current state.
+
+Imported unchanged from the reviewed Gmail archive: app.py, aerocompute/records.py, results/gtx960.jsonl and
+reports/gtx960/{benchmarks.csv,manifest.json,report.md}. Source email 1a2a2097e8386240; attachment SHA256
+6ba8856ed61678b71c9850573582b89c2170bba9befca011aa96b4b7908903ac, 334193 bytes.
+The dashboard selects M1 or GTX results, and environment collection tolerates Windows without os.getloadavg.
+
+Updated README.md, docs/TECHNICAL_REPORT.md, docs/CASE_STUDY.md, docs/STUDY_GUIDE.md and docs/DEMO_SCRIPT.md;
+added docs/BENCHMARK_PROVENANCE.md with evidence limits, Windows run commands and an explanation exercise.
+At strict matched accuracy and 2047², GTX multigrid is 711.85 ms versus 6278.26 ms for the fastest recorded
+iterative CPU (8.82x, 95% interval 7.25–9.32); direct CPU DST is faster at 493.38 ms. The separate loose
+float32 comparison is not interchangeable with that result. No source version or exact CPU model was invented
+for the historical GTX run. No power, energy, production CFD or modelled fleet result was inferred from it.
+
+Checks actually run on the integrated project: `.venv/bin/python -m pytest -q -p no:cacheprovider`:
+**51 passed in 22.58 s**. All logs verify: experiments **223/dc2e085e922b**, mains **50/b43400695187**,
+GTX **72/5f64d8037e0e**. GTX report regenerates exactly after universal newline decoding. All six imported
+files match the attachment byte for byte. Local README/docs file links pass. Earlier isolated snapshot
+Streamlit AppTest selected both machines with zero exceptions; no new hardware timing was run.
+Edited source/docs pass git diff --check. The unchanged Windows artifacts retain CRLF and the generated
+report's extra final blank line, which the default all-file whitespace check flags; these were preserved
+with the original evidence rather than rewritten. A valid log chain establishes consistency, not source provenance.
+
+Every saved project file was committed immediately under the local rule. Integration/documentation commits span
+32d2535 through b4e7c79; this final checkpoint is committed immediately afterward. No push, publication, email,
+source-metadata backfill or scheduler-model change. Usage telemetry unavailable; meaningful-milestone checkpoint saved.
+Next owner: Akshat for study, or the operator of a future NVIDIA run for fresh evidence with complete metadata.
 
 ## Reproduce
 
@@ -39,7 +71,7 @@ Always pass `--log`, so the published log is not extended by accident.
 
 ## Claims to challenge, most important first
 
-1. **"The GPU ties at 2047²."** Is the CPU baseline fair (NumPy, or PyTorch with four threads)? Would a red-black or fused smoother
+1. **"The M1 GPU ties at 2047²."** Is the CPU baseline fair (NumPy, or PyTorch with four threads)? Would a red-black or fused smoother
    change the result? It repeated on mains power at 1.02 [1.01, 1.03].
 2. **"Equal accuracy."** Tolerances move in powers of ten, so some solvers do slightly more work than needed. Does a finer search
    change any ranking? See `calibrate` in `bench.py`.
@@ -55,7 +87,7 @@ Always pass `--log`, so the published log is not extended by accident.
 
 ## Known risks
 
-* All timing sessions were on one day, without temperature or clock data. Mains power (`results/mains.jsonl`) gave the same picture as battery.
+* M1 timing sessions were on one day, without temperature or clock data. Mains power (`results/mains.jsonl`) gave the same picture as battery. The separate Windows GTX snapshot lacks an exact source commit and CPU product name.
 * The spectral values come from a 2025 paper quoting the 1998 one. The Ghia tables come from public transcriptions.
 * The hash chain cannot detect a full rewrite of the log.
 * Akshat must be able to explain the code before using this in an application.
