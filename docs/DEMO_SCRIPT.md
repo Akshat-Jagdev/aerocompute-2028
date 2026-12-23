@@ -1,6 +1,6 @@
 # Two-minute demo
 
-Before you start: run `.venv/bin/streamlit run app.py`, open the first tab, and close other apps. About 290 spoken words.
+Before you start: run `.venv/bin/streamlit run app.py`, select Apple M1 results, open the first tab, and close other apps. The main demo below uses the M1 log; the optional NVIDIA segment follows.
 
 **0:00, title.**
 "From 2028, Formula 1 teams may use GPUs for aerodynamic simulation, but the rated power of their installed processors is capped at
@@ -16,7 +16,7 @@ are single precision running out of digits. Correcting it in double precision fi
 "This is a real flow solver, for a box of fluid with a moving lid. The line is mine and the circles are published values. When I refine
 the grid, my results converge to a published high-accuracy solution."
 
-**1:10, *Schedules run on this Mac*.**
+**1:10, *Schedules run on this machine*.**
 "Here I ran the schedules for real. Orange is the prediction and blue is what happened. My first plans were almost three times too
 optimistic, because I had timed jobs one at a time. The lower chart suggests why: large jobs compete for the same memory."
 
@@ -25,7 +25,7 @@ optimistic, because I had timed jobs one at a time. The lower chart suggests why
 CPU to break even in a large fleet. The gain drops quickly if some work has to stay on CPUs."
 
 **1:50, *Audit trail*.**
-"Every run is logged, including failures. My next step is the same test on an NVIDIA GPU."
+"Handled Python failures are logged too. A separate GTX 960 log is now included, with its missing source provenance disclosed."
 
 ## Likely questions
 
@@ -35,3 +35,11 @@ CPU to break even in a large fleet. The gain drops quickly if some work has to s
   **Only say the last part once it is true.** Use the [study guide](STUDY_GUIDE.md).
 * *How does this help us?* "It may not directly. I know nothing about your systems. It shows how I approach a constrained problem and
   report a result I did not hope for."
+
+## Optional NVIDIA comparison
+
+Switch “Results measured on” to NVIDIA GTX 960. At 2047², point out both the 8.82× gain over iterative CPU
+and the faster direct CPU DST result (493.38 versus 711.85 ms). Explain that an algorithm can matter more than
+processor choice. This log has no reference-validation study or live scheduling measurements, so return to M1
+for those tabs. The exact GTX source commit and CPU product name are missing; the next run should record both.
+See [benchmark provenance](BENCHMARK_PROVENANCE.md).
