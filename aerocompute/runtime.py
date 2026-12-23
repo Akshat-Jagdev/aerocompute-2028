@@ -1,14 +1,13 @@
 """Dispatch on hardware that is really here, from run times measured on it. No power figure, no invented device.
 
 profile   time every job type alone and with all workers busy
-calibrate run a few batches and note measured / predicted finish time; the spread of that ratio becomes the uncertainty
-validate  run batches the profile never saw, including grid sizes it never timed, under four dispatch rules
+calibrate run random batches once each under the optimised rule and note measured / predicted finish time
+validate  coverage: fresh random batches, one run each, same rule. Rules: other fresh batches under every rule, several rounds
 plan      the tool itself: a batch file in, a placement with a time interval out
 
-The interval is split conformal prediction: with c calibration batches, [smallest, largest] ratio covers a new, similar batch
-with probability (c - 1) / (c + 1). It assumes batches like the calibration ones, on a machine in the same state. Calibration batches
-therefore mix in sizes that were never timed (`calibration_sizes`) and use every dispatch rule. The first version did neither, and only
-9 of 20 held-out finish times fell inside an 80% interval (results/m1-v1.jsonl, first dispatch-validation record).
+The interval is split conformal prediction. With c calibration batches, a new ratio falls between the smallest and largest with
+probability (c - 1) / (c + 1), IF it is exchangeable with them: same batch generator, same rule, one run, machine in the same state.
+So the interval is given for the optimised rule only, and real batches unlike the random ones have no guarantee.
 """
 import json
 import math
@@ -18,6 +17,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -28,6 +28,7 @@ from . import bench, elliptic, petsc, placement, records, scheduler, solver, wor
 from .placement import Device, Infeasible, Job
 
 RULES = ("fifo", "greedy", "lpt", "optimised")
+SOLO = "optimised-solo"          # the optimised rule fed with run times of jobs timed alone, executed like the others
 JOB_TIMEOUT_S = 300
 
 
@@ -41,14 +42,19 @@ class Worker:
             self.p.stdin.write(json.dumps(first) + "\n")
 
     def ask(self, **request):
-        t = time.perf_counter()
+        t, late = time.perf_counter(), threading.Timer(JOB_TIMEOUT_S, self.p.kill)
+        late.start()
         try:
             self.p.stdin.write(json.dumps(request, default=str) + "\n")
             self.p.stdin.flush()
             line = self.p.stdout.readline()
         except (BrokenPipeError, ValueError):
             line = ""
+        finally:
+            late.cancel()
         if not line:
+            if time.perf_counter() - t >= JOB_TIMEOUT_S:
+                raise RuntimeError(f"{self.kind} worker gave no answer within {JOB_TIMEOUT_S} s and was stopped; request: {json.dumps(request, default=str)[:200]}")
             self.errors.seek(0)
             raise RuntimeError(f"{self.kind} worker stopped: {self.errors.read()[-400:] or 'no message'}")
         answer = json.loads(line)
@@ -75,7 +81,7 @@ class Pool:
         where, _ = workloads.reference(system, folder, "torch-cuda" if "torch-cuda" in bench.available_backends() else "torch-cpu")
         entry = {"dir": str(where), "limit": system.limit, "unknowns": system.b.size, "tol": {}}
         a = petsc.solve(1, dir=where, tols=[10.0**-i for i in workloads.EXPONENTS], limit=system.limit, stop_when_accurate=True)["runs"][-1]
-        keys = {"cpu": a["tol"] if a["error"] <= system.limit else None}
+        keys = {"cpu": a["tol"] if a["converged"] and a["error"] <= system.limit else None}
         if self.gpu_solver:
             try:
                 keys["gpu"] = elliptic.Solver(**self.gpu_solver, system=system).solve(1e-12, accept=lambda x: system.error(x) <= system.limit)[2]
@@ -92,8 +98,9 @@ class Pool:
     def run_one(self, worker, name):
         job = self.jobs[name]
         wall, a = worker.ask(dir=job["dir"], tols=[job["tol"][worker.kind]], limit=job["limit"], repeats=1)
-        if not a["runs"][-1]["error"] <= job["limit"]:
-            raise RuntimeError(f"{name} on {worker.kind}: a dispatched job missed its accuracy limit")
+        last = a["runs"][-1]
+        if not (last["converged"] and last["error"] <= job["limit"]):
+            raise RuntimeError(f"{name} on {worker.kind}: a dispatched job did not converge or missed its accuracy limit")
         return wall, a["peak_rss_bytes"]
 
     def execute(self, queues):
@@ -114,7 +121,10 @@ class Pool:
 
     def close(self):
         for w in self.workers:
-            w.p.stdin.close()
+            try:
+                w.p.stdin.close()
+            except BrokenPipeError:              # it already stopped; its own error has been raised
+                pass
         for w in self.workers:
             try:
                 w.p.wait(20)
@@ -162,19 +172,23 @@ def runtime(profile, name, kind, basis="loaded"):
     family, _, n = name.rpartition("-")
     if family != "diffusion3d" or not n.isdigit():
         raise ValueError(f"'{name}' was not profiled; known job types: {', '.join(sorted(table))}")
-    known = sorted((int(k.rpartition("-")[2]), statistics.median(v[kind])) for k, v in table.items() if k.startswith("diffusion3d-") and kind in v)
-    if not known or not known[0][0] <= int(n) <= known[-1][0]:
-        raise ValueError(f"'{name}' is outside the profiled range {[k for k, _ in known]}; profile a larger range instead of extrapolating")
-    return float(np.exp(np.interp(math.log(int(n)), [math.log(k) for k, _ in known], [math.log(t) for _, t in known])))
+    n, sizes = int(n), sorted(int(k.rpartition("-")[2]) for k in table if k.startswith("diffusion3d-"))
+    if not sizes or not sizes[0] <= n <= sizes[-1]:
+        raise ValueError(f"'{name}' is outside the profiled range {sizes}; profile a larger range instead of extrapolating")
+    ends = max(k for k in sizes if k <= n), min(k for k in sizes if k >= n)
+    if any(kind not in table[f"diffusion3d-{k}"] for k in ends):     # not accurate at a neighbouring size: do not assume it is here
+        return None
+    a, b = (math.log(statistics.median(table[f"diffusion3d-{k}"][kind])) for k in ends)
+    return math.exp(np.interp(math.log(n), [math.log(k) for k in ends], [a, b]))
 
 
 def memory_need(profile, name, kind):
-    """Bytes measured for this type, or for the next larger measured cube, so an unmeasured size is never underestimated."""
+    """Bytes measured for this type, or for the next larger measured cube, so an unmeasured size is never underestimated. None if unknown."""
     table = profile["memory_bytes"]
     if name in table:
-        return table[name].get(kind) or 0
+        return table[name].get(kind)
     n = int(name.rpartition("-")[2])
-    return min((int(k.rpartition("-")[2]), v.get(kind) or 0) for k, v in table.items() if k.startswith("diffusion3d-") and int(k.rpartition("-")[2]) >= n)[1]
+    return min(((int(k.rpartition("-")[2]), v.get(kind)) for k, v in table.items() if k.startswith("diffusion3d-") and int(k.rpartition("-")[2]) >= n), key=lambda x: x[0])[1]
 
 
 def problem(profile, batch, basis="loaded"):
@@ -189,13 +203,15 @@ def problem(profile, batch, basis="loaded"):
             raise ValueError(f"unknown field(s) in a batch entry: {', '.join(sorted(unknown))}")
         name, times, why = item["type"], {}, []
         for d in devices:
-            t, need, have = runtime(profile, name, d.name, basis), 0, profile["memory_limit_bytes"].get(d.name)
-            if t is not None:
-                need = memory_need(profile, name, d.name)
+            if item.get("devices") and d.name not in item["devices"]:
+                why.append(f"{d.name}: not allowed by the batch")
+                continue
+            t = None if f"{name} on {d.name}" in profile.get("not_eligible", {}) else runtime(profile, name, d.name, basis)
+            need, have = None if t is None else memory_need(profile, name, d.name), profile["memory_limit_bytes"].get(d.name)
             if t is None:
                 why.append(f"{d.name}: cannot solve it accurately")
-            elif item.get("devices") and d.name not in item["devices"]:
-                why.append(f"{d.name}: not allowed by the batch")
+            elif have and need is None:
+                why.append(f"{d.name}: memory need unknown")
             elif have and need > have:
                 why.append(f"{d.name}: needs {need / 1e9:.2f} GB, has {have / 1e9:.2f} GB")
             else:
@@ -212,16 +228,16 @@ def place(devices, counts, jobs, rule, seed=0):
     return placement.dispatch(devices, counts, placement.arrival_order(jobs, seed), rule)
 
 
-def plan(profile, batch, rule="optimised", seed=0):
-    """Placement plus a finish-time interval. The exact optimum is added when the batch is small enough to prove it."""
-    devices, counts, jobs = problem(profile, batch)
+def plan(profile, batch, rule="optimised", seed=0, basis="loaded", prove=True):
+    """Placement, plus an interval for the rule that was calibrated. The exact optimum is added when the batch is small enough to prove it."""
+    devices, counts, jobs = problem(profile, batch, basis)
     r = place(devices, counts, jobs, rule, seed)
     out = {"predicted_s": r["makespan_s"], "assignments": r["assignments"], "interval_s": None, "optimum_s": None,
            "estimated": [j.name for j in jobs if j.name not in profile["loaded"]]}
-    if profile.get("ratios"):
+    if profile.get("ratios") and rule == "optimised" and basis == "loaded":
         out["interval_s"] = [r["makespan_s"] * min(profile["ratios"]), r["makespan_s"] * max(profile["ratios"])]
         out["coverage"] = (len(profile["ratios"]) - 1) / (len(profile["ratios"]) + 1)
-    if sum(j.count for j in jobs) * sum(counts.values()) <= 200:
+    if prove and sum(j.count for j in jobs) * sum(counts.values()) <= 200:
         try:
             out["optimum_s"] = scheduler.exact(devices, jobs, sum(counts.values()), time_limit=5)["makespan_s"]
         except RuntimeError:                     # not proved in time: say nothing rather than guess
@@ -253,9 +269,10 @@ def run(log, config, base="."):
     """Profile, calibrate and validate on this machine. Records the profile and every held-out batch."""
     env, rng, seed = records.environment(), random.Random(config["seed"]), config["seed"]
     seen = [f"diffusion3d-{n}" for n in config["profile_sizes"]] + [Path(m).stem for m in config["matrices"]]
-    interpolated, unseen = ([f"diffusion3d-{n}" for n in config[k]] for k in ("calibration_sizes", "held_out_sizes"))
+    estimated = [f"diffusion3d-{n}" for n in config["estimated_sizes"]]
+    draw = lambda: random_batch(rng, seen + estimated, config["batch_jobs"])       # one generator for calibration, coverage and rules
     with tempfile.TemporaryDirectory() as tmp, Pool(config["cpu_workers"]) as pool:
-        for n in (*config["profile_sizes"], *config["calibration_sizes"], *config["held_out_sizes"]):
+        for n in (*config["profile_sizes"], *config["estimated_sizes"]):
             pool.prepare(elliptic.diffusion(n), tmp)
         for m in config["matrices"]:
             pool.prepare(elliptic.matrix(records.read_config(Path(base) / m), Path(__file__).parent.parent / ".data"), tmp)
@@ -263,39 +280,43 @@ def run(log, config, base="."):
         kinds = [w.kind for w in pool.workers]
         profile = {"solo": solo, "loaded": loaded, "memory_bytes": memory, "memory_limit_bytes": memory_limits(config["cpu_workers"]), "ratios": [],
                    "workers": {k: kinds.count(k) for k in dict.fromkeys(kinds)}, "solvers": pool.solvers, "not_eligible": pool.unsuitable}
-        for i in range(config["calibration_batches"]):
-            p = plan(profile | {"ratios": []}, random_batch(rng, seen + interpolated, config["batch_jobs"]), RULES[i % len(RULES)], i)
-            profile["ratios"].append(pool.execute(queues_of(pool, p["assignments"]))[0] / p["predicted_s"])
+        once = lambda p: pool.execute(queues_of(pool, p["assignments"]))[0]
+        ratios = []
+        for _ in range(config["calibration_batches"]):
+            p = plan(profile, draw(), prove=False)
+            ratios.append(once(p) / p["predicted_s"])
+        profile["ratios"] = ratios
         records.append(log, "runtime-profile", config, profile, env=env)
-        print("measured / predicted on calibration batches: " + " ".join(f"{r:.2f}" for r in profile["ratios"]))
+        print("measured / predicted on calibration batches: " + " ".join(f"{r:.2f}" for r in ratios))
 
+        coverage = []
+        for _ in range(config["coverage_batches"]):
+            batch = draw()
+            p = plan(profile, batch, prove=False)
+            coverage.append({"batch": batch, "predicted_s": p["predicted_s"], "interval_s": p["interval_s"], "time_s": once(p)})
         batches = []
         for i in range(config["held_out_batches"]):
-            batch = random_batch(rng, seen + unseen, config["batch_jobs"])
-            naive = place(*problem(profile, batch, "solo"), "optimised")["makespan_s"]
-            batches.append({"batch": batch, "solo_predicted_s": naive, "rules": {rule: plan(profile, batch, rule, i) | {"times_s": []} for rule in RULES}})
+            batch = draw()
+            rules = {rule: plan(profile, batch, rule, i) for rule in RULES} | {SOLO: plan(profile, batch, basis="solo", prove=False)}
+            batches.append({"batch": batch, "rules": {k: p | {"times_s": []} for k, p in rules.items()}})
         for _ in range(config["rounds"]):
-            for b, rule in rng.sample([(b, r) for b in batches for r in RULES], len(batches) * len(RULES)):
-                b["rules"][rule]["times_s"].append(pool.execute(queues_of(pool, b["rules"][rule]["assignments"]))[0])
-    result = {"batches": batches, "unseen_types": unseen, **score(batches)}
+            for b, rule in rng.sample([(b, r) for b in batches for r in b["rules"]], len(batches) * (len(RULES) + 1)):
+                b["rules"][rule]["times_s"].append(once(b["rules"][rule]))
+    result = {"batches": batches, "coverage_runs": coverage, "unseen_types": estimated, "coverage_expected": (len(ratios) - 1) / (len(ratios) + 1),
+              **score(batches, coverage)}
     records.append(log, "dispatch-validation", config, result, env=env)
     return profile, result
 
 
-def score(batches):
-    """Summary over held-out batches. The median of the rounds is one observation; rounds of a batch are not independent evidence."""
-    out = {"rules": {}, "coverage_expected": batches[0]["rules"]["fifo"]["coverage"]}
-    inside, error, naive = [], [], []
-    for b in batches:
-        for rule, r in b["rules"].items():
-            t = statistics.median(r["times_s"])
-            inside.append(r["interval_s"][0] <= t <= r["interval_s"][1])
-            error.append(abs(r["predicted_s"] / t - 1))
-        naive.append(statistics.median(b["rules"]["optimised"]["times_s"]) / b["solo_predicted_s"])
-    for rule in RULES:
-        over = [statistics.median(b["rules"][rule]["times_s"]) / statistics.median(b["rules"]["greedy"]["times_s"]) for b in batches]
+def score(batches, coverage):
+    """Coverage and error come from fresh batches run once. Rules are compared by the median of the rounds, one observation per batch."""
+    took = lambda b, rule: statistics.median(b["rules"][rule]["times_s"])
+    error, out = [abs(c["predicted_s"] / c["time_s"] - 1) for c in coverage], {}
+    for rule in batches[0]["rules"]:
+        over = [took(b, rule) / took(b, "greedy") for b in batches]
         gaps = [b["rules"][rule]["predicted_s"] / b["rules"][rule]["optimum_s"] - 1 for b in batches if b["rules"][rule]["optimum_s"]]
-        out["rules"][rule] = {"measured_over_greedy": statistics.median(over), "worst_over_greedy": max(over), "best_over_greedy": min(over),
-                              "predicted_gap_to_optimum_max": max(gaps, default=None), "optimum_proved": len(gaps)}
-    return out | {"inside_interval": sum(inside), "predictions": len(inside), "median_error": statistics.median(error), "worst_error": max(error),
-                  "solo_measured_over_predicted": statistics.median(naive)}
+        out[rule] = {"measured_over_greedy": statistics.median(over), "worst_over_greedy": max(over), "best_over_greedy": min(over),
+                     "batches_ahead": sum(x < 1 for x in over), "measured_over_predicted": statistics.median(took(b, rule) / b["rules"][rule]["predicted_s"] for b in batches),
+                     "predicted_gap_to_optimum_max": max(gaps, default=None), "optimum_proved": len(gaps)}
+    return {"rules": out, "inside_interval": sum(c["interval_s"][0] <= c["time_s"] <= c["interval_s"][1] for c in coverage), "predictions": len(coverage),
+            "median_error": statistics.median(error), "worst_error": max(error)}

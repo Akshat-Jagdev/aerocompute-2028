@@ -62,7 +62,22 @@ jobs:
       - run: python -m pytest -q -rs tests/test_workloads.py
       # Shared runners are noisy: this shows the benchmark runs and is accurate, not how fast anything is.
       - run: python -m aerocompute --log out.jsonl workload configs/workloads_quick.json
+      - run: python -m aerocompute --log out.jsonl measure-dispatch configs/dispatch_quick.json
       - run: python -m aerocompute --log out.jsonl verify
+      - name: PETSc was really timed, accurately, on every grid
+        run: |
+          python - <<'EOF'
+          import json
+          from aerocompute import records
+          config = json.load(open("configs/workloads_quick.json"))
+          log = records.read("out.jsonl")
+          found = {r["params"]["workload"]: r["result"] for r in log if r["kind"] == "workload" and r["status"] == "ok" and r["params"]["backend"] == "petsc-1"}
+          assert set(found) == {f"diffusion3d-{n}" for n in config["diffusion_sizes"]}, sorted(found)
+          assert all(r["converged"] and r["error_over_limit"] <= 1 and len(r["total"]["times_s"]) == config["rounds"] for r in found.values())
+          (dispatch,) = [r["result"] for r in log if r["kind"] == "dispatch-validation"]
+          want = json.load(open("configs/dispatch_quick.json"))
+          assert (len(dispatch["batches"]), dispatch["predictions"]) == (want["held_out_batches"], want["coverage_batches"])
+          EOF
       - run: python -m aerocompute --log out.jsonl report --out out-report
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

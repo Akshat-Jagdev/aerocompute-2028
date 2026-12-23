@@ -23,11 +23,11 @@ def main():
             t = time.perf_counter()
             solver = elliptic.Solver(how["method"], how["backend"], how["dtype"], s)
             t1 = time.perf_counter()
-            x, its, _ = solver.solve(q["tols"][-1])
+            x, its, met = solver.solve(q["tols"][-1])
             t2 = time.perf_counter()
             if how["backend"] == "torch-cuda":
                 memory = int(torch.cuda.max_memory_allocated())
-            answer = {"runs": [{"setup_s": t1 - t, "solve_s": t2 - t1, "iterations": its, "error": s.error(x)}], "peak_rss_bytes": memory}
+            answer = {"runs": [{"setup_s": t1 - t, "solve_s": t2 - t1, "iterations": its, "converged": met is not None, "error": s.error(x)}], "peak_rss_bytes": memory}
             del solver
         except (ValueError, RuntimeError, MemoryError) as e:
             answer = {"failed": f"{type(e).__name__}: {e}"}

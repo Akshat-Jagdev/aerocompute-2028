@@ -91,14 +91,14 @@ def show_dispatch_measured(path, log):
     profile, r = runtime.run(log, expect(path, "dispatch.v1"), Path(path).parent)
     for what, why in profile["not_eligible"].items():
         print(f"not eligible: {what}: {why}")
-    print(f"held-out batches: {len(r['batches'])}, with job types never timed: {', '.join(r['unseen_types']) or 'none'}")
+    print(f"held-out batches: {len(r['batches'])}, with run times only estimated for: {', '.join(r['unseen_types']) or 'none'}")
     for name, s in r["rules"].items():
         gap = s["predicted_gap_to_optimum_max"]
-        print(f"  {name:10s} measured / earliest finish: median {s['measured_over_greedy']:.2f} [{s['best_over_greedy']:.2f}, {s['worst_over_greedy']:.2f}]   "
-              + (f"worst predicted gap to the optimum {gap:.1%} ({s['optimum_proved']} proved)" if s["optimum_proved"] else "no optimum proved"))
-    print(f"finish time inside its interval: {r['inside_interval']} of {r['predictions']} (expected share {r['coverage_expected']:.0%})\n"
+        print(f"  {name:14s} measured / earliest finish: median {s['measured_over_greedy']:.2f} [{s['best_over_greedy']:.2f}, {s['worst_over_greedy']:.2f}]   "
+              + (f"worst predicted gap to the optimum {gap:.1%} ({s['optimum_proved']} proved)" if s["optimum_proved"] else ""))
+    print(f"optimised rule, fresh batches run once: {r['inside_interval']} of {r['predictions']} inside the interval (aimed for {r['coverage_expected']:.0%})\n"
           f"prediction error: median {r['median_error']:.1%}, worst {r['worst_error']:.1%}\n"
-          f"planned from solo run times instead: measured / predicted {r['solo_measured_over_predicted']:.2f}")
+          f"measured / predicted, planned from times under load: {r['rules']['optimised']['measured_over_predicted']:.2f}, from solo times: {r['rules'][runtime.SOLO]['measured_over_predicted']:.2f}")
 
 
 def show_plan(path, rule, log):
@@ -116,9 +116,9 @@ def show_plan(path, rule, log):
     for (slot, device), names in sorted(slots.items()):
         print(f"  worker {slot} ({device}): " + ", ".join(f"{names.count(n)} x {n}" for n in dict.fromkeys(names)))
     print(f"predicted finish {p['predicted_s']:.2f} s"
-          + (f", interval {p['interval_s'][0]:.2f} to {p['interval_s'][1]:.2f} s (covers {p['coverage']:.0%} of batches like the calibration ones)" if p["interval_s"] else ""))
+          + (f", interval {p['interval_s'][0]:.2f} to {p['interval_s'][1]:.2f} s (aims to cover {p['coverage']:.0%} of batches, if they resemble the random calibration batches)" if p["interval_s"] else ""))
     if p["estimated"]:
-        print(f"NOTE: never timed, estimated from neighbouring sizes and possibly several times off: {', '.join(sorted(set(p['estimated'])))}")
+        print(f"NOTE: never timed or checked for accuracy, estimated from neighbouring sizes and possibly several times off: {', '.join(sorted(set(p['estimated'])))}")
     print(f"exact optimum under the same run times {p['optimum_s']:.2f} s" if p["optimum_s"] else "exact optimum: not proved for this batch")
 
 
@@ -223,6 +223,8 @@ def main(argv=None):
     sub.add_parser("verify", help="check the log's hash chain")
     a = ap.parse_args(argv)
 
+    if a.cmd in ("verify", "report") and not Path(a.log).exists():
+        raise FileNotFoundError(f"no log at {a.log}")
     try:
         return run(a)
     except Exception as e:                       # kind "command": the report must not read it as a result

@@ -62,10 +62,13 @@ def run(q):
         ksp.solve(b, x)
         COMM.barrier()
         took = time.perf_counter() - t
+        residual = A.createVecRight()            # from b and A, not the solver's running value; outside the timing
+        A.mult(x, residual)
+        residual.aypx(-1, b)
         d = x.copy()
         d.axpy(-1, ref)
         r = {"tol": tol, "setup_s": setup, "solve_s": took, "iterations": ksp.getIterationNumber(),
-             "converged": ksp.getConvergedReason() > 0, "error": d.norm() / scale}
+             "converged": ksp.getConvergedReason() > 0, "error": d.norm() / scale, "true_residual": residual.norm() / b.norm()}
         ksp.destroy()
         return r
 

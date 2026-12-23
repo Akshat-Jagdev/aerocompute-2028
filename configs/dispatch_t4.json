@@ -5,12 +5,7 @@
   63,
   95
  ],
- "calibration_sizes": [
-  39,
-  55,
-  87
- ],
- "held_out_sizes": [
+ "estimated_sizes": [
   47,
   79
  ],
@@ -21,7 +16,8 @@
  "repeats": 5,
  "calibration_batches": 19,
  "batch_jobs": 14,
- "held_out_batches": 5,
+ "coverage_batches": 20,
+ "held_out_batches": 7,
  "rounds": 3,
  "seed": 2028
 }

@@ -154,6 +154,7 @@ def append(path, kind, params, result=None, status="ok", error=None, env=None):
     if wrong := problem("record.v1", json.loads(json.dumps(rec, allow_nan=False))):   # as it will be read back
         raise ValueError(f"record of kind '{kind}' does not fit its schema: {wrong}")
     Path(path).parent.mkdir(parents=True, exist_ok=True)
+    text = Path(path).read_text() if Path(path).exists() else ""
     with open(path, "a") as fh:  # shortcut: single writer assumed, add file locking before parallel runs
-        fh.write(json.dumps(rec, sort_keys=True, allow_nan=False) + "\n")
+        fh.write("\n" * bool(text and not text.endswith("\n")) + json.dumps(rec, sort_keys=True, allow_nan=False) + "\n")
     return rec

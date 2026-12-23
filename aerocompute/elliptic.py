@@ -186,6 +186,12 @@ def pcg(op, b, tol, max_iter=20_000, accept=None):
     if not 0 < tol < 1 or max_iter < 1:
         raise ValueError("tol must be in (0, 1) and max_iter >= 1")
     be = op.be
+    peak = float(abs(b).max())
+    if not math.isfinite(peak):
+        raise ValueError("the right-hand side is not finite")
+    if peak and not 1e-10 < peak < 1e10:         # its squares would leave the float32 range: solve a scaled copy
+        x, k, met = pcg(op, b / peak, tol, max_iter, accept and (lambda y: accept(y * peak)))
+        return x * peak, k, met
     x, r = 0 * b, be.clone(b)
     z = op.inverse_diag * r
     p, rz, norm0, step = be.clone(z), be.dot(r, z), math.sqrt(be.dot(b, b)), 0

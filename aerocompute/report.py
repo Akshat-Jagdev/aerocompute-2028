@@ -1,6 +1,7 @@
 """Turn the experiment log into tables. Everything printed here is read from the log, never typed in."""
 import csv
 import json
+import statistics
 from pathlib import Path
 
 from . import records, scheduler
@@ -216,7 +217,7 @@ def dispatch_sections(log):
         if r["status"] == "ok":
             q = r["result"]
             cells = [(name, kind) for name in q["loaded"] for kind in q["loaded"][name]]
-            mid = lambda x: ms(sorted(x)[len(x) // 2])
+            mid = lambda x: ms(statistics.median(x))
             out += ["## Measured run times used for dispatch", "", f"Workers: {', '.join(f'{n} {k} ({q['solvers'][k]})' for k, n in q['workers'].items())}.", "",
                     table(["job type", "worker", "alone, ms", "all workers busy, ms", "samples busy"],
                           [[n, k, mid(q["solo"][n][k]), mid(q["loaded"][n][k]), len(q["loaded"][n][k])] for n, k in cells]), ""]
@@ -227,10 +228,13 @@ def dispatch_sections(log):
             q = r["result"]
             out += [f"## Dispatch on held-out batches (measured), seed {r['params']['seed']}", "",
                     f"Job types never timed, only estimated: {', '.join(q['unseen_types']) or 'none'}. Calibration batches: {r['params']['calibration_batches']}.", "",
-                    f"{len(q['batches'])} batches the profile never saw, {r['params']['rounds']} rounds each. Finish time fell inside the predicted interval in "
-                    f"{q['inside_interval']} of {q['predictions']} cases (nominal {q['coverage_expected']:.0%}; rules on one batch are not independent). "
-                    f"Prediction error: median {q['median_error']:.1%}, worst {q['worst_error']:.1%}. Plans from one-at-a-time timings took "
-                    f"{q['solo_measured_over_predicted']:.2f} times as long as predicted.", "",
+                    *([f"Coverage: {q['predictions']} fresh random batches, one run each, optimised rule: {q['inside_interval']} finished inside the interval (aimed for "
+                       f"{q['coverage_expected']:.0%}). Prediction error: median {q['median_error']:.1%}, worst {q['worst_error']:.1%}.", "",
+                       f"Rules: {len(q['batches'])} other batches, {r['params']['rounds']} rounds each. Measured over predicted time, median: "
+                       f"{q['rules']['optimised']['measured_over_predicted']:.2f} when planned from times under load, {q['rules']['optimised-solo']['measured_over_predicted']:.2f} from solo times."]
+                      if "coverage_runs" in q else
+                      [f"**Superseded design: do not quote its coverage.** It calibrated on single runs and scored medians of {r['params']['rounds']} rounds across four rules: "
+                       f"{q['inside_interval']} of {q['predictions']} inside, nominal {q['coverage_expected']:.0%}."]), "",
                     table(["rule", "measured time / earliest finish, median", "best", "worst", "largest predicted gap to the optimum", "optimum proved"],
                           [[k, f"{x['measured_over_greedy']:.2f}", f"{x['best_over_greedy']:.2f}", f"{x['worst_over_greedy']:.2f}",
                             None if x["predicted_gap_to_optimum_max"] is None else f"{x['predicted_gap_to_optimum_max']:.1%}", f"{x['optimum_proved']} of {len(q['batches'])}"]

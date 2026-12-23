@@ -1,5 +1,6 @@
 import math
 import random
+import sys
 from collections import Counter
 from types import SimpleNamespace
 
@@ -169,11 +170,45 @@ def test_slots_reach_workers_that_can_run_the_job():
 
 
 def test_score_by_hand():
-    rule = lambda times, predicted=10, optimum=10: {"times_s": times, "predicted_s": predicted, "interval_s": [9, 12], "coverage": 0.8, "optimum_s": optimum}
-    first = {"solo_predicted_s": 5, "rules": {"fifo": rule([20, 20]), "greedy": rule([10, 10]), "lpt": rule([8, 10]), "optimised": rule([9, 11], 10, 8)}}
-    second = {"solo_predicted_s": 10, "rules": {k: rule([10, 10], optimum=None) for k in runtime.RULES}}
-    s = runtime.score([first, second])
-    assert s["inside_interval"] == 7 and s["predictions"] == 8 and s["coverage_expected"] == 0.8      # only fifo's 20 s falls outside
-    assert s["rules"]["fifo"] == {"measured_over_greedy": 1.5, "worst_over_greedy": 2, "best_over_greedy": 1, "predicted_gap_to_optimum_max": 0, "optimum_proved": 1}
-    assert s["rules"]["optimised"]["predicted_gap_to_optimum_max"] == 0.25 and s["rules"]["lpt"]["best_over_greedy"] == 0.9
-    assert s["median_error"] == 0 and s["worst_error"] == 0.5 and s["solo_measured_over_predicted"] == 1.5
+    rule = lambda times, predicted=10, optimum=10: {"times_s": times, "predicted_s": predicted, "optimum_s": optimum}
+    first = {"rules": {"fifo": rule([20, 20]), "greedy": rule([10, 10]), "lpt": rule([8, 10]), "optimised": rule([9, 11], 10, 8), runtime.SOLO: rule([15, 15], 5, None)}}
+    second = {"rules": {k: rule([10, 10], optimum=None) for k in first["rules"]}}
+    s = runtime.score([first, second], [{"predicted_s": 10, "interval_s": [9, 12], "time_s": t} for t in (10, 8, 20)])
+    assert (s["inside_interval"], s["predictions"], s["median_error"], s["worst_error"]) == (1, 3, 0.25, 0.5)
+    fifo, best = s["rules"]["fifo"], s["rules"]["optimised"]
+    assert (fifo["measured_over_greedy"], fifo["worst_over_greedy"], fifo["best_over_greedy"], fifo["batches_ahead"]) == (1.5, 2, 1, 0)
+    assert best["predicted_gap_to_optimum_max"] == 0.25 and best["optimum_proved"] == 1
+    assert s["rules"][runtime.SOLO]["measured_over_predicted"] == 2          # its own plan, executed, over its own prediction
+
+
+def test_interval_only_for_the_calibrated_rule():
+    batch, p = [{"type": "m", "count": 2}], profile(ratios=[0.9, 1.1])
+    assert runtime.plan(p, batch)["interval_s"] and not any(runtime.plan(p, batch, r)["interval_s"] for r in ("fifo", "greedy", "lpt"))
+
+
+def test_known_or_likely_ineligible_devices_are_not_used():
+    ask = lambda p, **item: runtime.problem(p, [{"type": "diffusion3d-15", "count": 1, **item}])[2][0].runtime_s
+    with pytest.raises(Infeasible, match="cannot solve it accurately"):
+        ask(profile(not_eligible={"diffusion3d-15 on gpu": "misses the limit"}), devices=["gpu"])
+    p = profile()
+    for basis in ("solo", "loaded"):             # the GPU failed at 20, the next size up: do not assume it is accurate at 15
+        del p[basis]["diffusion3d-20"]["gpu"]
+    assert set(ask(p)) == {"cpu"}
+    p = profile(memory_limit_bytes={"cpu": 10**9, "gpu": 1})           # limit known, need unknown
+    with pytest.raises(Infeasible, match="memory need unknown"):
+        ask(p, devices=["gpu"])
+    assert set(ask(p)) == {"cpu"}
+
+
+def test_no_more_devices_than_exist():
+    for counts, devices in (({"a": 2}, [dev("a", 1)]), ({"a": 1.5}, [dev("a", 2)]), ({"a": -1}, [dev("a", 2)]), ({"a": 1}, [dev("a", 1)] * 2)):
+        with pytest.raises(ValueError):
+            placement.dispatch(devices, counts, [Job("j", 2, 0, {"a": 2})], "lpt")
+
+
+def test_stalled_worker_is_stopped(monkeypatch):
+    monkeypatch.setattr(runtime, "JOB_TIMEOUT_S", 0.3)
+    w = runtime.Worker("cpu", [sys.executable, "-c", "import time; time.sleep(60)"])
+    with pytest.raises(RuntimeError, match="no answer within"):
+        w.ask(dir="x")
+    assert w.p.wait(5) != 0

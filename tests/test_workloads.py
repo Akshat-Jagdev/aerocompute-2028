@@ -154,7 +154,8 @@ def test_workload_run_records_only_accurate_results_as_ok(tmp_path):
     workloads.run_system(log, elliptic.diffusion(15), 6, [1] if petsc.home() else [], 60, 1, {})
     assert records.verify(log)[0]
     ok = [r for r in records.read(log) if r["kind"] == "workload" and r["status"] == "ok"]
-    assert {"numpy", "torch-cpu"} <= {r["params"]["backend"] for r in ok}
+    assert {"numpy", "torch-cpu"} | ({"petsc-1"} if petsc.home() else set()) <= {r["params"]["backend"] for r in ok}
+    assert all(r["result"]["converged"] and r["result"]["true_residual"] < 0.1 for r in ok)
     for r in ok:
         assert 0 < r["result"]["error_over_limit"] <= 1 and len(r["result"]["total"]["times_s"]) == 6
     (row,) = workloads.comparison(log)
@@ -168,6 +169,47 @@ def test_workload_run_records_only_accurate_results_as_ok(tmp_path):
 def test_inaccurate_answer_is_recorded_as_failed(tmp_path, monkeypatch):
     real = workloads.Case.run
     monkeypatch.setattr(workloads, "cases", lambda ranks: [("pcg", "numpy", "float64")])
-    monkeypatch.setattr(workloads.Case, "run", lambda self, tol: (*real(self, tol)[:3], 2 * self.system.limit, None))
+    monkeypatch.setattr(workloads.Case, "run", lambda self, tol: (*real(self, tol)[:3], 2 * self.system.limit, 0.0, True))
     workloads.run_system(tmp_path / "l.jsonl", elliptic.diffusion(7), 2, [], 60, 1, {})
     assert records.read(tmp_path / "l.jsonl")[-1]["status"] == "failed" and not workloads.comparison(tmp_path / "l.jsonl")
+
+
+@pytest.mark.parametrize("size", [1e-25, 1e25])
+def test_pcg_is_not_fooled_by_the_size_of_the_numbers(size):
+    s = elliptic.diffusion(7)
+    s.b, s.ref = s.b * size, s.ref * size
+    x, its, met = elliptic.Solver("pcg", "numpy", "float32", s).solve(1e-4)
+    assert met == 1e-4 and its > 1 and s.residual(x) < 1e-3
+    s.b[0] = np.nan
+    with pytest.raises(ValueError, match="not finite"):
+        elliptic.Solver("pcg", "numpy", "float64", s).solve(1e-4)
+
+
+def test_one_broken_case_is_recorded_and_does_not_lose_the_others(tmp_path, monkeypatch):
+    real = workloads.Case.run
+
+    def run(self, tol):
+        if self.dtype == "float32":
+            raise RuntimeError("device lost")
+        return real(self, tol)
+
+    monkeypatch.setattr(workloads.Case, "run", run)
+    monkeypatch.setattr(workloads, "cases", lambda ranks: [("pcg", "numpy", "float64"), ("pcg", "numpy", "float32")])
+    workloads.run_system(tmp_path / "l.jsonl", elliptic.diffusion(7), 2, [], 60, 1, {})
+    found = {r["params"]["dtype"]: r for r in records.read(tmp_path / "l.jsonl") if r["kind"] == "workload"}
+    assert found["float64"]["status"] == "ok" and found["float32"]["status"] == "failed" and "device lost" in found["float32"]["error"]
+
+
+def test_failure_reports_the_best_checkpoint_not_the_last(tmp_path, monkeypatch):
+    s, errors = elliptic.diffusion(7), iter([9.0, 3.0, 5.0])
+    monkeypatch.setattr(elliptic.System, "error", lambda self, x: next(errors, 7.0))
+    s.limit = 1.0
+    assert workloads.Case(("pcg", "numpy", "float64"), s, tmp_path).calibrate() == (None, 3.0)
+
+
+def test_log_without_a_final_newline_survives_an_append(tmp_path):
+    log = tmp_path / "l.jsonl"
+    records.append(log, "x", {}, env={})
+    log.write_text(log.read_text().rstrip("\n"))
+    records.append(log, "x", {}, env={})
+    assert records.verify(log)[0] and len(records.read(log)) == 2

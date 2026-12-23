@@ -315,8 +315,7 @@
        "inside_interval",
        "predictions",
        "median_error",
-       "worst_error",
-       "solo_measured_over_predicted"
+       "worst_error"
       ],
       "properties": {
        "batches": {
@@ -326,7 +325,6 @@
          "type": "object",
          "required": [
           "batch",
-          "solo_predicted_s",
           "rules"
          ],
          "properties": {
@@ -347,7 +345,10 @@
               "minimum": 0
              },
              "interval_s": {
-              "type": "array",
+              "type": [
+               "array",
+               "null"
+              ],
               "items": {
                "type": "number",
                "minimum": 0

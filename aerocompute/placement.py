@@ -50,6 +50,12 @@ def eligible(job, dev):
 
 
 def _slots(devices, counts):
+    if len({d.name for d in devices}) != len(devices):
+        raise ValueError("device names must be unique")
+    for d in devices:
+        n = counts.get(d.name, 0)
+        if int(n) != n or not 0 <= n <= d.available:
+            raise ValueError(f"{d.name}: {n} requested, {d.available} available")
     return [d for d in devices for _ in range(counts.get(d.name, 0))]
 
 

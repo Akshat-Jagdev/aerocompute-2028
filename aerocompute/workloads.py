@@ -57,14 +57,19 @@ class Case:
         self.ranks = int(self.backend.split("-")[1]) if self.backend.startswith("petsc") else None
 
     def calibrate(self):
-        """Returns (tolerance or None, last error over limit). Doubles as the warm-up and the memory measurement."""
+        """Returns (tolerance or None, smallest error over limit seen). Doubles as the warm-up and the memory measurement."""
         s = self.system
         if self.ranks:
             a = petsc.solve(self.ranks, dir=self.folder, tols=[10.0**-i for i in EXPONENTS], limit=s.limit, stop_when_accurate=True)
             last = a["runs"][-1]
             self.memory, self.memory_kind = a["peak_rss_bytes"], "peak resident memory of all ranks, Python included"
-            return (last["tol"] if last["converged"] and last["error"] <= s.limit else None), last["error"] / s.limit
-        torch = None
+            return (last["tol"] if last["converged"] and last["error"] <= s.limit else None), min(r["error"] for r in a["runs"]) / s.limit
+        torch, seen = None, []
+
+        def accept(x):
+            seen.append(s.error(x))
+            return seen[-1] <= s.limit
+
         if self.backend == "torch-cuda":
             import torch
             torch.cuda.empty_cache()
@@ -72,25 +77,26 @@ class Case:
         elif self.backend == "numpy":
             tracemalloc.start()
         try:
-            x, _, tol = elliptic.Solver(self.method, self.backend, self.dtype, s).solve(1e-12, accept=lambda x: s.error(x) <= s.limit)
+            x, _, tol = elliptic.Solver(self.method, self.backend, self.dtype, s).solve(1e-12, accept=accept)
             if torch:
                 self.memory, self.memory_kind = int(torch.cuda.max_memory_allocated()), "peak allocated on the GPU"
             elif self.backend == "numpy":
                 self.memory, self.memory_kind = tracemalloc.get_traced_memory()[1], "peak allocated by the solver"
         finally:
             tracemalloc.stop()
-        return tol, s.error(x) / s.limit
+        return tol, float(np.nanmin([*seen, s.error(x), np.inf])) / s.limit
 
     def run(self, tol):
-        """Returns set-up seconds, solve seconds, iterations, error, answer (None for PETSc, which checks its own)."""
+        """Returns set-up seconds, solve seconds, iterations, error, relative residual, converged. The checks are not timed."""
         if self.ranks:                           # new processes each round: the first solve is a warm-up
             r = petsc.solve(self.ranks, dir=self.folder, tols=[tol], limit=self.system.limit, repeats=2)["runs"][-1]
-            return r["setup_s"], r["solve_s"], r["iterations"], r["error"], None
+            return r["setup_s"], r["solve_s"], r["iterations"], r["error"], r["true_residual"], r["converged"]
         t = time.perf_counter()
         s = elliptic.Solver(self.method, self.backend, self.dtype, self.system)
         t1 = time.perf_counter()
-        x, its, _ = s.solve(tol)
-        return t1 - t, time.perf_counter() - t1, its, self.system.error(x), x
+        x, its, met = s.solve(tol)
+        took = time.perf_counter() - t1
+        return t1 - t, took, its, self.system.error(x), self.system.residual(x), met is not None
 
 
 def run_system(log, system, rounds, ranks, max_case_s, seed, env, provenance=None):
@@ -108,10 +114,12 @@ def run_system(log, system, rounds, ranks, max_case_s, seed, env, provenance=Non
             try:
                 tol, ratio = case.calibrate()
                 took = time.perf_counter() - t
-                error = (f"no tolerance down to 1e-12 is accurate enough; closest {ratio:.3g} x the limit" if tol is None
+                error = (f"no tolerance down to 1e-12 is accurate enough; closest checkpoint {ratio:.3g} x the limit" if tol is None
                          else f"calibration took {took:.0f} s, over max_case_s = {max_case_s}: not timed" if took > max_case_s else None)
             except (ValueError, RuntimeError, MemoryError) as e:
                 error, ratio = f"{type(e).__name__}: {e}", None
+            if ratio is not None and not math.isfinite(ratio):
+                ratio = None                     # JSON has no NaN or infinity
             if error:
                 records.append(log, "workload", params, {"error_over_limit": ratio}, "failed", error, env)
                 print(f"{system.name:16s} {key[0]:14s} {key[2]} {key[1]:10s} FAILED {error[:110]}")
@@ -119,16 +127,22 @@ def run_system(log, system, rounds, ranks, max_case_s, seed, env, provenance=Non
                 ready.append((case, params, tol, []))
         for _ in range(rounds):
             order.shuffle(ready)
-            for case, _, tol, runs in ready:
-                runs.append(case.run(tol))
+            for item in list(ready):
+                case, params, tol, runs = item
+                try:
+                    runs.append(case.run(tol))
+                except (ValueError, RuntimeError, MemoryError) as e:      # one broken case must not lose the others
+                    ready.remove(item)
+                    records.append(log, "workload", params, {"error_over_limit": None}, "failed", f"stopped while being timed: {type(e).__name__}: {e}", env)
         for case, params, tol, runs in sorted(ready, key=lambda c: np.median([r[0] + r[1] for r in c[3]])):
-            setup, solve, its, errors, answers = zip(*runs)
-            worst, x = float(np.max(errors)) / system.limit, answers[-1]
-            result = {"tol": tol, "iterations": its[-1], "error_over_limit": worst, "true_residual": None if x is None else system.residual(x),
+            setup, solve, its, errors, residuals, converged = zip(*runs)
+            worst, residual = float(np.max(errors)) / system.limit, float(np.max(residuals))
+            result = {"tol": tol, "iterations": its[-1], "error_over_limit": worst if math.isfinite(worst) else None,
+                      "true_residual": residual if math.isfinite(residual) else None, "converged": all(converged),
                       "setup": bench.stats(setup), "solve": bench.stats(solve), "total": bench.stats([a + b for a, b in zip(setup, solve)]),
                       "memory_bytes": case.memory, "memory_kind": case.memory_kind}
-            ok = worst <= 1
-            records.append(log, "workload", params, result, "ok" if ok else "failed", None if ok else "a timed answer missed the accuracy limit", env)
+            ok = worst <= 1 and all(converged)
+            records.append(log, "workload", params, result, "ok" if ok else "failed", None if ok else "a timed answer missed the accuracy limit or did not converge", env)
             print(f"{system.name:16s} {case.method:14s} {case.dtype} {case.backend:10s} total {result['total']['median_s'] * 1e3:9.1f} ms  "
                   f"set-up {result['setup']['median_s'] * 1e3:8.1f}  solve {result['solve']['median_s'] * 1e3:8.1f}  its {its[-1]:5d}  error/limit {worst:.3f}")
 

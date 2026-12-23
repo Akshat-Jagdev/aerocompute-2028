@@ -6,7 +6,6 @@
  "required": [
   "schema",
   "profile_sizes",
-  "held_out_sizes",
   "matrices",
   "cpu_workers",
   "repeats",
@@ -15,7 +14,8 @@
   "held_out_batches",
   "rounds",
   "seed",
-  "calibration_sizes"
+  "estimated_sizes",
+  "coverage_batches"
  ],
  "properties": {
   "schema": {
@@ -29,15 +29,6 @@
    },
    "uniqueItems": true,
    "minItems": 1
-  },
-  "held_out_sizes": {
-   "type": "array",
-   "items": {
-    "type": "integer",
-    "minimum": 3
-   },
-   "uniqueItems": true,
-   "minItems": 0
   },
   "matrices": {
    "type": "array",
@@ -74,7 +65,7 @@
   "seed": {
    "type": "integer"
   },
-  "calibration_sizes": {
+  "estimated_sizes": {
    "type": "array",
    "items": {
     "type": "integer",
@@ -82,6 +73,10 @@
    },
    "uniqueItems": true,
    "minItems": 0
+  },
+  "coverage_batches": {
+   "type": "integer",
+   "minimum": 1
   }
  }
 }

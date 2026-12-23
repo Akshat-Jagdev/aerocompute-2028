@@ -1,9 +1,10 @@
-"""Recomputes every headline number in the documents from the logs. A claim that no longer follows from the evidence fails.
+"""Recomputes the headline numbers listed in docs/claims.json from the logs. A claim that no longer follows from the evidence fails.
 
 docs/claims.json holds the claims; docs/EVIDENCE.md is generated from it with `claims --write`. A pass means the number follows from
 the recorded log. It does not mean that another machine would give the same number.
 """
 import json
+import math
 import statistics
 from pathlib import Path
 
@@ -39,7 +40,12 @@ def worst_error(log):
 
 
 def order(log, kind="convergence"):
-    return _latest(log, kind)["result"]["grids"][-1]["order"], None
+    """From the two finest errors and spacings, not the stored order."""
+    a, b = _latest(log, kind)["result"]["grids"][-2:]
+    if not (a["converged"] and b["converged"]):
+        raise ValueError("a grid did not converge")
+    error = lambda g: g["error"] if "error" in g else g["l2_error"]
+    return math.log(error(a) / error(b)) / math.log((b["n"] + 1) / (a["n"] + 1)), None
 
 
 def cavity_error(log, re=100):
@@ -73,18 +79,40 @@ def threaded_direct_gain(log, n):
     return bench.ratio_ci(t["dst"], t["dst-mt"])
 
 
+def workload_value(log, workload, backend, dtype, field, method="pcg"):
+    """Median seconds of 'total' or 'solve', or bytes per unknown for 'memory'."""
+    r = _latest(log, "workload", workload=workload, backend=backend, dtype=dtype, method=method)
+    if r["status"] != "ok":
+        raise ValueError(f"that case failed: {r['error']}")
+    if field == "memory":
+        return r["result"]["memory_bytes"] / r["params"]["unknowns"], None
+    return statistics.median(r["result"][field]["times_s"]), None
+
+
+def closest_miss(log, workload, dtype):
+    """Smallest error over limit that plain PCG reached on any backend; every one of them must have failed."""
+    rows = [r for r in report.latest(log, "workload") if (r["params"].get("workload"), r["params"].get("method"), r["params"].get("dtype")) == (workload, "pcg", dtype)]
+    if any(r["status"] == "ok" for r in rows):
+        raise ValueError("a case succeeded")
+    return min(r["result"]["error_over_limit"] for r in rows if (r["result"] or {}).get("error_over_limit")), None
+
+
 def dispatch(log, seed, field, rule=None):
-    r = runtime.score(_latest(log, "dispatch-validation", seed=seed)["result"]["batches"])
+    q = _latest(log, "dispatch-validation", seed=seed)["result"]
+    r = runtime.score(q["batches"], q["coverage_runs"])
     return (r["rules"][rule] if rule else r)[field], None
 
 
 CHECKS = {f.__name__: f for f in (gpu_vs_iterative, gpu_vs_direct, worst_error, order, cavity_error, workload_ratio, workload_accuracy,
-                                  petsc_agreement, gpu_size_anomaly, threaded_direct_gain, dispatch)}
+                                  petsc_agreement, gpu_size_anomaly, threaded_direct_gain, workload_value,
+                                  closest_miss, dispatch)}
 
 
 def evaluate(claim):
     """Returns (passed, value, interval, problem)."""
     try:
+        if not (ROOT / claim["log"]).exists():
+            return False, None, None, "the log is missing"
         ok, message = records.verify(ROOT / claim["log"])
         if not ok:
             return False, None, None, message
