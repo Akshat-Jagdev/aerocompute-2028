@@ -1,0 +1,29 @@
+{
+ "log": "gtx960.jsonl",
+ "records": 72,
+ "head_hash": "5f64d8037e0e1f3a6bb630dda2e7582ff15a891e05aa251932ade48798b0d2e5",
+ "code_commits": [
+  "none"
+ ],
+ "any_run_on_modified_code": false,
+ "failed_records": 6,
+ "environment": {
+  "platform": "Windows-11-10.0.22631-SP0",
+  "machine": "AMD64",
+  "cpu": "Intel64 Family 6 Model 158 Stepping 10, GenuineIntel",
+  "cpu_count": 6,
+  "python": "3.13.14",
+  "numpy": "2.5.5",
+  "torch": "2.14.1+cu126",
+  "torch_threads": 6,
+  "devices_available": [
+   "cpu",
+   "cuda"
+  ],
+  "git_commit": null,
+  "git_dirty": false,
+  "power": null,
+  "load_average": null,
+  "cuda_device": "NVIDIA GeForce GTX 960"
+ }
+}
