@@ -24,7 +24,7 @@ The scaling fix changed some modelled fleet results slightly. The study was reru
 ## Kaggle benchmark notebook — 23 December 2026
 
 **Run `20261223T094853Z` is imported** (Tesla T4, 59 minutes, every stage ok, gate open, source clean): `results/kaggle-20261223T094853Z.jsonl`, `reports/kaggle-20261223T094853Z/`.
-Checklist items 1 to 8 below were done, and README, technical report 3a, provenance, case study, study guide and application draft were updated. M1 and GTX files are unchanged.
+Checklist items 1 to 8 below were done, and README, technical report 3a, provenance, case study and study guide were updated. M1 and GTX files are unchanged.
 Quote **8.84 [8.62, 9.08]** at 2047² (all CPU threads) against iterative CPU solvers. Do not claim a win over the best CPU method: `dst_direct` uses one thread.
 Open: threaded direct solver, 4095² with all CPU threads, a second full session. The text below was written before the run.
 
@@ -221,12 +221,7 @@ Codex's sandbox.
 | Low: aborts not logged | README reworded. No supervising launcher was added |
 | Note under claim 7: 39x mixes precision | Now 21x at equal precision everywhere |
 
-## Recruiter sharing — 23 December 2026
+## Publication — 23 December 2026
 
-Owner: Codex. Akshat requested a push, then clarified that the project should be shareable with recruiters.
-Created public repository https://github.com/Akshat-Jagdev/aerocompute-2028 and configured origin.
-Updated docs/APPLICATION_DRAFT.md with that link and the qualified GTX result; it remains an unsent draft.
-Tracked-file inventory and common credential-pattern scan found no matching credential; ignored FIA PDF and virtualenv excluded.
-No implementation changes or new tests needed after the previously verified 51-test integration.
-This checkpoint is committed immediately, followed by push of main and remote-head verification. No recruiter message is authorised or sent.
-Usage telemetry unavailable; publication milestone checkpoint saved. Next owner: Akshat shares the repository link.
+Public repository https://github.com/Akshat-Jagdev/aerocompute-2028, published with Akshat's approval after a scan for credentials.
+The ignored FIA PDF and the virtual environment are excluded. The repository holds the project only.
