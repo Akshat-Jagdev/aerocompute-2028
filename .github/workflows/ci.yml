@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# There is no GPU job: free GitHub runners have no NVIDIA GPU. CUDA evidence comes only from recorded runs in results/.
+jobs:
+  cpu:
+    name: Tests, logs and claims (Linux CPU)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-linux-cpu.lock
+      - run: python -m pip install --require-hashes -r requirements-linux-cpu.lock
+      - run: python -m pytest -q -rs
+      - name: Verify every published log
+        run: |
+          for log in results/*.jsonl; do
+            echo "$log"
+            python -m aerocompute --log "$log" verify
+          done
+      - name: Recompute every claim from the logs
+        run: python -m aerocompute claims
+      - name: State what was not tested
+        if: always()
+        run: echo "**GPU CI is unavailable.** No CUDA code ran here. CUDA evidence comes only from the recorded runs in \`results/\`." >> "$GITHUB_STEP_SUMMARY"
+
+  petsc:
+    name: PETSc baseline (Linux CPU)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-linux-cpu.lock
+      - run: python -m pip install --require-hashes -r requirements-linux-cpu.lock
+      - uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
+        with:
+          init-shell: none
+      - run: micromamba create -y -p .petsc -f env/petsc.yml
+      - run: python -m pytest -q -rs tests/test_workloads.py
+      # Shared runners are noisy: this shows the benchmark runs and is accurate, not how fast anything is.
+      - run: python -m aerocompute --log out.jsonl workload configs/workloads_quick.json
+      - run: python -m aerocompute --log out.jsonl verify
+      - run: python -m aerocompute --log out.jsonl report --out out-report
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: workloads-quick
+          path: |
+            out.jsonl
+            out-report/
