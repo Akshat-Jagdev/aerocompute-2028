@@ -4,3 +4,5 @@ __pycache__/
 .DS_Store
 # FIA copyright: link to it, do not redistribute
 docs/regulation/*.pdf
+# offline copy of this repository for Kaggle, see KAGGLE_RUN.md
+notebooks/*.bundle
