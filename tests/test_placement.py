@@ -212,3 +212,16 @@ def test_stalled_worker_is_stopped(monkeypatch):
     with pytest.raises(RuntimeError, match="no answer within"):
         w.ask(dir="x")
     assert w.p.wait(5) != 0
+
+
+def test_zero_capacity_and_absent_memory_rows():
+    p = profile(memory_limit_bytes={"cpu": 0})
+    job = {"type": "m", "count": 1, "devices": ["cpu"]}
+    with pytest.raises(Infeasible, match="needs"):
+        runtime.problem(p, [job])
+    p["memory_limit_bytes"]["cpu"] = 10**9
+    p["memory_bytes"].pop("m")
+    p["memory_bytes"].pop("diffusion3d-20")
+    for name in ("m", "diffusion3d-15", "diffusion3d-20"):
+        with pytest.raises(Infeasible, match="memory need unknown"):
+            runtime.problem(p, [dict(job, type=name)])
