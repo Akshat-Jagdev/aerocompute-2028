@@ -2,7 +2,7 @@
 
 **Before sending:**
 - [ ] Work through the study guide until you can explain the project without notes.
-- [ ] Decide whether to publish the repository, then fill in the link.
+- [x] Public repository authorised for recruiter sharing; project link filled in below.
 - [ ] Check Ferrari's careers page for a suitable role and its required route. I have not checked for openings.
 - [ ] Fill in the bracketed fields.
 
@@ -23,7 +23,10 @@ single-precision target it won two of five grids, by at most 17% in any session.
 the same CPU gave a 21-fold gain over a basic one. My first schedules were also up to 2.9 times too optimistic, until I timed jobs under
 realistic load. The flow solver agrees with a published reference solution.
 
-It is a small 2D study, not production CFD, and I have not yet tested an NVIDIA GPU. I built it with substantial help from AI tools. The
+A separate GTX 960 log records an 8.82-fold gain over the fastest recorded iterative CPU method at the largest grid and matched accuracy;
+the direct CPU solver still finishes faster. That Windows run lacks an exact source commit and CPU product name.
+
+It is a small 2D study, not production CFD. I built it with substantial help from AI tools. The
 question, the constraints and the decision to report an unflattering result were mine, and I would welcome questions about any part.
 
 Before this, I completed a short software internship at Bhilai Steel Plant, where I built a Java and MySQL records system. I have also
@@ -31,7 +34,7 @@ built full-stack and IoT projects in JavaScript.
 
 I would need a work permit for Italy and am willing to relocate.
 
-Project: [link once published]
+Project: https://github.com/Akshat-Jagdev/aerocompute-2028
 Portfolio: akshat-jagdev.github.io
 
 Kind regards,
