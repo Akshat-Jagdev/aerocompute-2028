@@ -1,6 +1,6 @@
 # HANDOVER
 
-**Owner:** none. Claude Code imported the Kaggle Tesla T4 run on 23 December 2026, on local branch `kaggle-benchmark` (not pushed). **Next:** Akshat reviews and decides on a push; the open measurement is a multi-threaded direct CPU solver.
+**Owner:** none. Claude Code imported the Kaggle Tesla T4 run on 23 December 2026, and pushed it to public `main` with Akshat's approval. **Next:** the open measurement is a multi-threaded direct CPU solver.
 **Rule from Akshat:** commit after every file save. Do not push, publish or send anything without Akshat's approval.
 
 ## State
