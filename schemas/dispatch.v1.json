@@ -14,7 +14,8 @@
   "batch_jobs",
   "held_out_batches",
   "rounds",
-  "seed"
+  "seed",
+  "calibration_sizes"
  ],
  "properties": {
   "schema": {
@@ -72,6 +73,15 @@
   },
   "seed": {
    "type": "integer"
+  },
+  "calibration_sizes": {
+   "type": "array",
+   "items": {
+    "type": "integer",
+    "minimum": 3
+   },
+   "uniqueItems": true,
+   "minItems": 0
   }
  }
 }

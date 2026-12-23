@@ -6,7 +6,9 @@ validate  run batches the profile never saw, including grid sizes it never timed
 plan      the tool itself: a batch file in, a placement with a time interval out
 
 The interval is split conformal prediction: with c calibration batches, [smallest, largest] ratio covers a new, similar batch
-with probability (c - 1) / (c + 1). It assumes batches like the calibration ones, on a machine in the same state.
+with probability (c - 1) / (c + 1). It assumes batches like the calibration ones, on a machine in the same state. Calibration batches
+therefore mix in sizes that were never timed (`calibration_sizes`) and use every dispatch rule. The first version did neither, and only
+9 of 20 held-out finish times fell inside an 80% interval (results/m1-v1.jsonl, first dispatch-validation record).
 """
 import json
 import math
@@ -247,9 +249,9 @@ def run(log, config, base="."):
     """Profile, calibrate and validate on this machine. Records the profile and every held-out batch."""
     env, rng, seed = records.environment(), random.Random(config["seed"]), config["seed"]
     seen = [f"diffusion3d-{n}" for n in config["profile_sizes"]] + [Path(m).stem for m in config["matrices"]]
-    unseen = [f"diffusion3d-{n}" for n in config["held_out_sizes"]]
+    interpolated, unseen = ([f"diffusion3d-{n}" for n in config[k]] for k in ("calibration_sizes", "held_out_sizes"))
     with tempfile.TemporaryDirectory() as tmp, Pool(config["cpu_workers"]) as pool:
-        for n in (*config["profile_sizes"], *config["held_out_sizes"]):
+        for n in (*config["profile_sizes"], *config["calibration_sizes"], *config["held_out_sizes"]):
             pool.prepare(elliptic.diffusion(n), tmp)
         for m in config["matrices"]:
             pool.prepare(elliptic.matrix(records.read_config(Path(base) / m), Path(__file__).parent.parent / ".data"), tmp)
@@ -258,7 +260,7 @@ def run(log, config, base="."):
         profile = {"solo": solo, "loaded": loaded, "memory_bytes": memory, "memory_limit_bytes": memory_limits(config["cpu_workers"]), "ratios": [],
                    "workers": {k: kinds.count(k) for k in dict.fromkeys(kinds)}, "solvers": pool.solvers, "not_eligible": pool.unsuitable}
         for i in range(config["calibration_batches"]):
-            p = plan(profile | {"ratios": []}, random_batch(rng, seen, config["batch_jobs"]), "optimised")
+            p = plan(profile | {"ratios": []}, random_batch(rng, seen + interpolated, config["batch_jobs"]), RULES[i % len(RULES)], i)
             profile["ratios"].append(pool.execute(queues_of(pool, p["assignments"]))[0] / p["predicted_s"])
         records.append(log, "runtime-profile", config, profile, env=env)
         print("measured / predicted on calibration batches: " + " ".join(f"{r:.2f}" for r in profile["ratios"]))
