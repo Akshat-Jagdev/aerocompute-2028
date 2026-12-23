@@ -46,7 +46,7 @@ def environment():
         "git_commit": run("git", "rev-parse", "--short", "HEAD"),
         "git_dirty": bool(run("git", "status", "--porcelain", "--", ":/", ":(exclude,top)results", ":(exclude,top)reports")),
         "power": (run("pmset", "-g", "batt") or "").split("\n")[0] or None,
-        "load_average": os.getloadavg()[0],
+        "load_average": os.getloadavg()[0] if hasattr(os, "getloadavg") else None,  # not on Windows
     }
     if "cuda" in env["devices_available"]:
         env["cuda_device"] = torch.cuda.get_device_name(0)
