@@ -214,3 +214,13 @@ def test_log_without_a_final_newline_survives_an_append(tmp_path):
     log.write_text(log.read_text().rstrip("\n"))
     records.append(log, "x", {}, env={})
     assert records.verify(log)[0] and len(records.read(log)) == 2
+
+
+@pytest.mark.parametrize("magnitude", [1e-200, 1e-50, 1e50, 1e200])
+@pytest.mark.parametrize("method", ["pcg", "pcg-refined"])
+def test_scale_before_conversion_and_check_in_original_units(magnitude, method):
+    s = system(np.eye(2), magnitude * np.array([1., 2.]))
+    x, iterations, met = solve(s, method=method, dtype="float32", accept=lambda y: s.residual(y) < 1e-6)
+    assert met and iterations == 1
+    assert s.residual(x) < 1e-6
+    assert s.residual(np.zeros(2)) == pytest.approx(1)
