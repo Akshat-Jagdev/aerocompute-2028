@@ -1,0 +1,10 @@
+n= 127 slowdown with 1..4 CPU workers: 1.00x 4.30x 6.64x 8.95x
+n= 511 slowdown with 1..4 CPU workers: 1.00x 2.37x 3.55x 5.26x
+n=1023 slowdown with 1..4 CPU workers: 1.00x 2.15x 2.93x 3.46x
+n=2047 slowdown with 1..4 CPU workers: 1.00x 1.24x 1.70x 2.16x
+live cpu-only, lpt, solo runtimes     predicted 5.36 s  measured 14.77 s [14.57, 15.22]
+live cpu-only, lpt, loaded runtimes   predicted 15.26 s  measured 15.15 s [14.24, 15.33]
+live gpu-only, lpt, solo runtimes     predicted 9.11 s  measured 9.41 s [9.18, 9.73]
+live hybrid, fifo, solo runtimes      predicted 6.11 s  measured 13.83 s [13.67, 14.20]
+live hybrid, lpt, solo runtimes       predicted 3.99 s  measured 12.16 s [11.95, 12.49]
+live hybrid, lpt, loaded runtimes     predicted 11.53 s  measured 12.21 s [11.93, 12.56]

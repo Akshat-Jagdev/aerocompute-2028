@@ -1,0 +1,23 @@
+{
+ "torch": "2.11.0+cu130",
+ "torch_cuda_build": "13.0",
+ "numpy": "2.1.3",
+ "scipy": "1.16.3",
+ "torch_threads": 2,
+ "cuda_available": true,
+ "cuda_works": true,
+ "float64_works": true,
+ "error": null,
+ "gpu": "Tesla T4",
+ "gpu_memory_bytes": 15636037632,
+ "compute_capability": "7.5",
+ "built_for": [
+  "sm_75",
+  "sm_80",
+  "sm_86",
+  "sm_90",
+  "sm_100",
+  "sm_120"
+ ],
+ "cudnn": 92700
+}

@@ -1,0 +1,74 @@
+[
+ {
+  "n": 127,
+  "case": "float32 cycles, float64 correction",
+  "distance": 1.5860185010178e-10,
+  "limit": 1e-08,
+  "converged": true,
+  "passed": true
+ },
+ {
+  "n": 127,
+  "case": "float64 multigrid",
+  "distance": 1.5860187634788494e-10,
+  "limit": 1e-08,
+  "converged": true,
+  "passed": true
+ },
+ {
+  "n": 127,
+  "case": "float32 multigrid (loose target)",
+  "distance": 7.220425510864274e-05,
+  "limit": 0.0001,
+  "converged": true,
+  "passed": true
+ },
+ {
+  "n": 511,
+  "case": "float32 cycles, float64 correction",
+  "distance": 8.976156079189838e-11,
+  "limit": 1e-08,
+  "converged": true,
+  "passed": true
+ },
+ {
+  "n": 511,
+  "case": "float64 multigrid",
+  "distance": 8.976143512473298e-11,
+  "limit": 1e-08,
+  "converged": true,
+  "passed": true
+ },
+ {
+  "n": 511,
+  "case": "float32 multigrid (loose target)",
+  "distance": 2.274058257638847e-05,
+  "limit": 0.0001,
+  "converged": true,
+  "passed": true
+ },
+ {
+  "n": 1023,
+  "case": "float32 cycles, float64 correction",
+  "distance": 1.0908764436164195e-10,
+  "limit": 1e-08,
+  "converged": true,
+  "passed": true
+ },
+ {
+  "n": 1023,
+  "case": "float64 multigrid",
+  "distance": 1.0908850998807683e-10,
+  "limit": 1e-08,
+  "converged": true,
+  "passed": true
+ },
+ {
+  "n": 1023,
+  "case": "float32 multigrid (loose target)",
+  "distance": 4.062338904416312e-05,
+  "limit": 0.0001,
+  "converged": true,
+  "passed": true
+ }
+]

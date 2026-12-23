@@ -1,0 +1,53 @@
+{
+ "gate_open": true,
+ "tests": {
+  "passed": 51,
+  "failure": 0,
+  "error": 0,
+  "skipped": 0
+ },
+ "checks": [
+  {
+   "check": "test suite, numerics and scheduling",
+   "passed": true,
+   "blocking": true,
+   "detail": "{'passed': 51, 'failure': 0, 'error': 0, 'skipped': 0}; failed: none"
+  },
+  {
+   "check": "test suite, dashboard",
+   "passed": true,
+   "blocking": false,
+   "detail": "failed: none"
+  },
+  {
+   "check": "Poisson error falls as h squared",
+   "passed": true,
+   "blocking": true,
+   "detail": "observed orders 2.062, 2.027, 2.012, 2.006"
+  },
+  {
+   "check": "cavity Re 100 within 1% of spectral values",
+   "passed": true,
+   "blocking": true,
+   "detail": "u_min 0.003%, v_max 0.001%, v_min 0.002%"
+  },
+  {
+   "check": "cavity Re 400 within 0.01 of Ghia",
+   "passed": true,
+   "blocking": true,
+   "detail": "u 0.0053, v 0.0035"
+  },
+  {
+   "check": "small CUDA run through the CLI",
+   "passed": true,
+   "blocking": true,
+   "detail": "4 of 4 CUDA cases met the target"
+  },
+  {
+   "check": "CUDA against the CPU float64 direct answer",
+   "passed": true,
+   "blocking": true,
+   "detail": "see reference_check.json"
+  }
+ ]
+}

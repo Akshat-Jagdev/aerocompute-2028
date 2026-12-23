@@ -1,0 +1,10 @@
+n= 2047 mg         float32 numpy     FAILED no reachable tolerance, or cycle count up to 20, meets the accuracy target; closest stopping point 20.73 x discretisation error
+n= 2047 mg         float32 torch-cpu FAILED no reachable tolerance, or cycle count up to 20, meets the accuracy target; closest stopping point 20.73 x discretisation error
+n= 2047 mg         float32 torch-cuda FAILED no reachable tolerance, or cycle count up to 20, meets the accuracy target; closest stopping point 20.73 x discretisation error
+n= 2047 mg         float64 torch-cuda    281.62 ms [281.00, 283.98] its=8 err/disc=1.005
+n= 2047 dst        float64 numpy        359.76 ms [351.76, 368.83] its=1 err/disc=1.000
+n= 2047 mg-refined float32 torch-cuda   1288.92 ms [1269.45, 1297.58] its=8 err/disc=1.005
+n= 2047 mg-refined float32 torch-cpu   2610.18 ms [2590.71, 2628.55] its=8 err/disc=1.005
+n= 2047 mg-refined float32 numpy       3331.05 ms [3300.42, 3390.88] its=8 err/disc=1.005
+n= 2047 mg         float64 torch-cpu   3363.92 ms [3344.10, 3387.49] its=8 err/disc=1.005
+n= 2047 mg         float64 numpy       4608.66 ms [4594.38, 4682.80] its=8 err/disc=1.005

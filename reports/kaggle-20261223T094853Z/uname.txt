@@ -1,0 +1,1 @@
+Linux 0eb8905eb3a6 6.18.67+ #1 SMP Mon Dec 14 17:18:00 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux

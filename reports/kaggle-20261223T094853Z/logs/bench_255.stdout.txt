@@ -1,0 +1,13 @@
+n=  255 dst        float64 numpy          4.44 ms [3.54, 4.72] its=1 err/disc=1.000
+n=  255 mg         float32 numpy         18.00 ms [15.46, 18.86] its=5 err/disc=1.026
+n=  255 mg         float64 torch-cuda     22.43 ms [18.75, 24.31] its=5 err/disc=1.022
+n=  255 mg         float32 torch-cuda     22.99 ms [18.02, 23.96] its=5 err/disc=1.026
+n=  255 mg         float64 torch-cpu     23.59 ms [21.70, 37.90] its=5 err/disc=1.022
+n=  255 mg-refined float32 numpy         28.11 ms [23.47, 30.39] its=5 err/disc=1.022
+n=  255 mg         float32 torch-cpu     29.80 ms [15.64, 32.09] its=5 err/disc=1.026
+n=  255 mg         float64 numpy         31.19 ms [29.52, 34.52] its=5 err/disc=1.022
+n=  255 mg-refined float32 torch-cuda     31.55 ms [30.80, 36.37] its=5 err/disc=1.022
+n=  255 mg-refined float32 torch-cpu     60.61 ms [57.68, 61.21] its=5 err/disc=1.022
+n=  255 cg         float64 torch-cuda    286.90 ms [264.35, 301.75] its=623 err/disc=1.000
+n=  255 cg         float64 torch-cpu    393.43 ms [356.05, 413.51] its=623 err/disc=1.000
+n=  255 cg         float64 numpy        703.77 ms [695.51, 723.11] its=623 err/disc=1.000

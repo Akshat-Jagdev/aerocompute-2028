@@ -1,0 +1,14 @@
+Re=100 cells=  32 u_min=-0.20416 v_max=0.16833 v_min=-0.23836 max diff to Ghia u 0.0089 v 0.0073 steady=True
+Re=100 cells=  64 u_min=-0.21163 v_max=0.17681 v_min=-0.25001 max diff to Ghia u 0.0023 v 0.0059 steady=True
+Re=100 cells= 128 u_min=-0.21345 v_max=0.17889 v_min=-0.25287 max diff to Ghia u 0.0043 v 0.0084 steady=True
+  u_min   order 2.04  extrapolated -0.21403  GCI 0.34%  spectral -0.21404
+  v_max   order 2.03  extrapolated 0.17957  GCI 0.47%  spectral 0.17957
+  v_min   order 2.03  extrapolated -0.25379  GCI 0.46%  spectral -0.25380
+  psi_min order 1.96  extrapolated -0.10353  GCI 0.25%
+Re=400 cells=  32 u_min=-0.26123 v_max=0.22629 v_min=-0.34732 max diff to Ghia u 0.0965 v 0.1080 steady=True
+Re=400 cells=  64 u_min=-0.31152 v_max=0.28459 v_min=-0.42853 max diff to Ghia u 0.0238 v 0.0214 steady=True
+Re=400 cells= 128 u_min=-0.32446 v_max=0.29908 v_min=-0.44778 max diff to Ghia u 0.0053 v 0.0035 steady=True
+  u_min   order 1.96  extrapolated -0.32895  GCI 1.73%
+  v_max   order 2.01  extrapolated 0.30387  GCI 2.00%
+  v_min   order 2.08  extrapolated -0.45376  GCI 1.67%
+  psi_min order 2.01  extrapolated -0.11401  GCI 1.37%

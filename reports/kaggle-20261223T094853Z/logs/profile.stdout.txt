@@ -1,0 +1,12 @@
+profile n=   63 numpy     v_cycle 0.29 ms  host_float64 0.05 ms  round_trip 0.00 ms
+profile n=   63 torch-cpu v_cycle 0.79 ms  host_float64 0.07 ms  round_trip 0.01 ms
+profile n=   63 torch-cuda v_cycle 1.16 ms  host_float64 0.06 ms  round_trip 0.08 ms
+profile n=  255 numpy     v_cycle 2.46 ms  host_float64 0.75 ms  round_trip 0.04 ms
+profile n=  255 torch-cpu v_cycle 5.98 ms  host_float64 0.81 ms  round_trip 0.06 ms
+profile n=  255 torch-cuda v_cycle 4.21 ms  host_float64 0.77 ms  round_trip 0.34 ms
+profile n= 1023 numpy     v_cycle 39.62 ms  host_float64 18.53 ms  round_trip 0.93 ms
+profile n= 1023 torch-cpu v_cycle 25.93 ms  host_float64 20.88 ms  round_trip 1.02 ms
+profile n= 1023 torch-cuda v_cycle 7.17 ms  host_float64 14.33 ms  round_trip 2.79 ms
+profile n= 2047 numpy     v_cycle 253.27 ms  host_float64 94.63 ms  round_trip 6.34 ms
+profile n= 2047 torch-cpu v_cycle 137.27 ms  host_float64 95.17 ms  round_trip 8.48 ms
+profile n= 2047 torch-cuda v_cycle 12.44 ms  host_float64 99.17 ms  round_trip 12.99 ms

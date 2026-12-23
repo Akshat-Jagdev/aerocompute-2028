@@ -1,0 +1,15 @@
+kernel n=  255 numpy         385 Mpoints/s  diff=0.0e+00
+kernel n=  255 torch-cpu     518 Mpoints/s  diff=0.0e+00
+kernel n=  255 torch-cuda     669 Mpoints/s  diff=0.0e+00
+kernel n= 1023 numpy         313 Mpoints/s  diff=0.0e+00
+kernel n= 1023 torch-cpu     668 Mpoints/s  diff=0.0e+00
+kernel n= 1023 torch-cuda    3715 Mpoints/s  diff=0.0e+00
+kernel n= 2047 numpy         219 Mpoints/s  diff=0.0e+00
+kernel n= 2047 torch-cpu     491 Mpoints/s  diff=0.0e+00
+kernel n= 2047 torch-cuda    3908 Mpoints/s  diff=0.0e+00
+cavity 128 numpy     float64  16.55 s  dpsi=0.0e+00 converged=True
+cavity 128 numpy     float32  10.14 s  dpsi=3.9e-07 converged=True
+cavity 128 torch-cpu float64  15.28 s  dpsi=6.9e-17 converged=True
+cavity 128 torch-cpu float32  11.89 s  dpsi=3.9e-07 converged=True
+cavity 128 torch-cuda float64  13.34 s  dpsi=6.9e-17 converged=True
+cavity 128 torch-cuda float32  10.79 s  dpsi=3.4e-07 converged=True

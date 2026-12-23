@@ -1,0 +1,5 @@
+n=  127 numpy 5.20 ms  torch-cuda 13.30 ms  GPU speed-up 0.39 [0.38, 0.40]  first solve 0.013  errors 7.22e-05 7.22e-05
+n=  255 numpy 23.71 ms  torch-cuda 22.64 ms  GPU speed-up 1.05 [1.01, 1.20]  first solve 0.054  errors 1.74e-05 1.74e-05
+n=  511 numpy 86.55 ms  torch-cuda 31.32 ms  GPU speed-up 2.76 [2.63, 2.84]  first solve 0.210  errors 2.27e-05 2.27e-05
+n= 1023 torch-cpu 204.75 ms  torch-cuda 45.59 ms  GPU speed-up 4.49 [3.87, 4.93]  first solve 0.583  errors 4.06e-05 4.06e-05
+n= 2047 torch-cpu 737.39 ms  torch-cuda 93.78 ms  GPU speed-up 7.86 [7.62, 8.27]  first solve 1.877  errors 9.85e-05 9.85e-05

@@ -1,0 +1,5 @@
+n=  15  V-cycles=  1  L2=1.296e-02  order=None
+n=  31  V-cycles=  1  L2=3.104e-03  order=2.062
+n=  63  V-cycles= 12  L2=7.617e-04  order=2.027
+n= 127  V-cycles= 13  L2=1.888e-04  order=2.012
+n= 255  V-cycles= 13  L2=4.701e-05  order=2.006

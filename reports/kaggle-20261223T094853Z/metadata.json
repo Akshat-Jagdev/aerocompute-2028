@@ -1,0 +1,99 @@
+{
+ "run_id": "20261223T094853Z",
+ "utc_start": "2026-12-23T09:49:31+00:00",
+ "source": {
+  "origin": "https://github.com/Akshat-Jagdev/aerocompute-2028.git",
+  "bundle_sha256": null,
+  "tried": [],
+  "commit": "989f07d07eb23e70b68a9deab501e02adfd943df",
+  "tree": "5261e4c228ba8a1ff98c4a9c9f7b8c3821e64e7e",
+  "commit_date": "2026-12-23T14:25:38+05:30",
+  "status_before": ""
+ },
+ "patches": [],
+ "cpu_model": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+ "logical_cpus": 4,
+ "cpus_available_to_process": 4,
+ "cgroup_cpu_max": "400000 100000",
+ "ram_total_bytes": 33658023936,
+ "ram_available_bytes": 32007659520,
+ "cgroup_memory_max": "32212254720",
+ "gpus_assigned": [
+  {
+   "index": "0",
+   "name": "Tesla T4",
+   "uuid": "GPU-289086cf-c708-b42a-6896-6c483ed87356",
+   "driver_version": "580.178.04",
+   "memory.total": "15360 MiB",
+   "power.limit": "70.00 W",
+   "clocks.max.sm": "1590 MHz",
+   "pcie.link.gen.max": "3",
+   "pcie.link.width.max": "16"
+  },
+  {
+   "index": "1",
+   "name": "Tesla T4",
+   "uuid": "GPU-9a003ccc-c02e-5a7c-153a-947ea97ada91",
+   "driver_version": "580.178.04",
+   "memory.total": "15360 MiB",
+   "power.limit": "70.00 W",
+   "clocks.max.sm": "1590 MHz",
+   "pcie.link.gen.max": "3",
+   "pcie.link.width.max": "16"
+  }
+ ],
+ "gpu_index_used": 0,
+ "driver_cuda_version": "13.0",
+ "torch_probe": {
+  "torch": "2.11.0+cu130",
+  "torch_cuda_build": "13.0",
+  "numpy": "2.1.3",
+  "scipy": "1.16.3",
+  "torch_threads": 2,
+  "cuda_available": true,
+  "cuda_works": true,
+  "float64_works": true,
+  "error": null,
+  "gpu": "Tesla T4",
+  "gpu_memory_bytes": 15636037632,
+  "compute_capability": "7.5",
+  "built_for": [
+   "sm_75",
+   "sm_80",
+   "sm_86",
+   "sm_90",
+   "sm_100",
+   "sm_120"
+  ],
+  "cudnn": 92700
+ },
+ "python": "3.13.16 (main, Oct  1 2026, 15:40:24) [GCC 13.3.0]",
+ "os": "Linux-6.18.67+-x86_64-with-glibc2.39",
+ "os_release": "PRETTY_NAME=\"Ubuntu 24.04.4 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nVERSION=\"24.04.4 LTS (Noble Numbat)\"\nVERSION_CODENAME=noble\nID=ubuntu\nID_LIKE=debian\nHOME_URL=\"https://www.ubuntu.com/\"\nSUPPORT_URL=\"https://help.ubuntu.com/\"\nBUG_REPORT_URL=\"https://bugs.launchpad.net/ubuntu/\"\nPRIVACY_POLICY_URL=\"https://www.ubuntu.com/legal/terms-and-policies/privacy-policy\"\nUBUNTU_CODENAME=noble\nLOGO=ubuntu-logo",
+ "thread_variables": {
+  "OMP_NUM_THREADS": null,
+  "MKL_NUM_THREADS": null,
+  "OPENBLAS_NUM_THREADS": null
+ },
+ "kaggle_image_commit": "e1dbc17d22696985bdb211f21528cdaa04c319f5",
+ "kaggle_run_type": "Interactive",
+ "internet": true,
+ "settings": {
+  "sizes": [
+   127,
+   255,
+   511,
+   1023,
+   2047
+  ],
+  "repeats": 15,
+  "launches": 6,
+  "extra_sizes": [
+   4095
+  ],
+  "extra_repeats": 7,
+  "max_hours": 5.0
+ },
+ "utc_end": "2026-12-23T10:48:03+00:00",
+ "source_clean_after": true
+}
