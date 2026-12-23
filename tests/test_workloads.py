@@ -1,6 +1,7 @@
 import hashlib
 import io
 import math
+import subprocess
 import tarfile
 
 import numpy as np
@@ -185,11 +186,16 @@ def test_pcg_is_not_fooled_by_the_size_of_the_numbers(size):
         elliptic.Solver("pcg", "numpy", "float64", s).solve(1e-4)
 
 
-def test_one_broken_case_is_recorded_and_does_not_lose_the_others(tmp_path, monkeypatch):
+@pytest.mark.parametrize("failure", ["device lost", "timed out", "non-finite"])
+def test_one_broken_case_is_recorded_and_does_not_lose_the_others(tmp_path, monkeypatch, failure):
     real = workloads.Case.run
 
     def run(self, tol):
         if self.dtype == "float32":
+            if failure == "non-finite":
+                return (*real(self, tol)[:4], math.nan, True)
+            if failure == "timed out":
+                raise subprocess.TimeoutExpired("worker", 1)
             raise RuntimeError("device lost")
         return real(self, tol)
 
@@ -197,7 +203,7 @@ def test_one_broken_case_is_recorded_and_does_not_lose_the_others(tmp_path, monk
     monkeypatch.setattr(workloads, "cases", lambda ranks: [("pcg", "numpy", "float64"), ("pcg", "numpy", "float32")])
     workloads.run_system(tmp_path / "l.jsonl", elliptic.diffusion(7), 2, [], 60, 1, {})
     found = {r["params"]["dtype"]: r for r in records.read(tmp_path / "l.jsonl") if r["kind"] == "workload"}
-    assert found["float64"]["status"] == "ok" and found["float32"]["status"] == "failed" and "device lost" in found["float32"]["error"]
+    assert found["float64"]["status"] == "ok" and found["float32"]["status"] == "failed" and failure in found["float32"]["error"]
 
 
 def test_failure_reports_the_best_checkpoint_not_the_last(tmp_path, monkeypatch):

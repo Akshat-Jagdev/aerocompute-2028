@@ -5,6 +5,7 @@ and solve are timed apart: algebraic multigrid pays for its hierarchy once, so o
 """
 import math
 import random
+import subprocess
 import tempfile
 import time
 import tracemalloc
@@ -17,6 +18,7 @@ from . import bench, elliptic, petsc, records
 DISCRETE = 1.05          # diffusion: total error at most this times the grid's own error
 TO_REFERENCE = 1e-6      # published matrix: relative distance from the float64 reference solution
 EXPONENTS = range(1, 13)
+CASE_FAILURES = (ValueError, RuntimeError, MemoryError, ArithmeticError, subprocess.TimeoutExpired)
 
 
 def reference(system, folder, backend):
@@ -116,7 +118,7 @@ def run_system(log, system, rounds, ranks, max_case_s, seed, env, provenance=Non
                 took = time.perf_counter() - t
                 error = (f"no tolerance down to 1e-12 is accurate enough; closest checkpoint {ratio:.3g} x the limit" if tol is None
                          else f"calibration took {took:.0f} s, over max_case_s = {max_case_s}: not timed" if took > max_case_s else None)
-            except (ValueError, RuntimeError, MemoryError) as e:
+            except CASE_FAILURES as e:
                 error, ratio = f"{type(e).__name__}: {e}", None
             if ratio is not None and not math.isfinite(ratio):
                 ratio = None                     # JSON has no NaN or infinity
@@ -130,8 +132,11 @@ def run_system(log, system, rounds, ranks, max_case_s, seed, env, provenance=Non
             for item in list(ready):
                 case, params, tol, runs = item
                 try:
-                    runs.append(case.run(tol))
-                except (ValueError, RuntimeError, MemoryError) as e:      # one broken case must not lose the others
+                    run = case.run(tol)
+                    if not all(math.isfinite(x) for x in run[:5]):
+                        raise ValueError("non-finite timing, iteration count, error or residual")
+                    runs.append(run)
+                except CASE_FAILURES as e:      # one broken case must not lose the others
                     ready.remove(item)
                     records.append(log, "workload", params, {"error_over_limit": None}, "failed", f"stopped while being timed: {type(e).__name__}: {e}", env)
         for case, params, tol, runs in sorted(ready, key=lambda c: np.median([r[0] + r[1] for r in c[3]])):
