@@ -1,6 +1,6 @@
 # HANDOVER
 
-**Owner:** Codex, 23 December 2026; integration and documentation complete. **Next:** Akshat studies the updated explanation; a future NVIDIA run should capture complete provenance using docs/BENCHMARK_PROVENANCE.md. No active editor or benchmark runtime remains.
+**Owner:** Claude Code, 23 December 2026: Kaggle GPU benchmark notebook, on local branch `kaggle-benchmark`. Files: notebooks/, scripts/import_kaggle.py, KAGGLE_RUN.md, one line in app.py, one test, this file. **Next:** see "Kaggle benchmark notebook" below.
 **Rule from Akshat:** commit after every file save. Do not push, publish or send anything without Akshat's approval.
 
 ## State
