@@ -1,6 +1,6 @@
 """Local dashboard:  .venv/bin/streamlit run app.py
 
-Shows only what is in results/experiments.jsonl, plus schedules modelled on the spot from configs/.
+Shows only what is in the selected log in results/, plus schedules modelled on the spot from configs/.
 """
 import json
 from pathlib import Path
@@ -13,7 +13,7 @@ import streamlit as st
 from aerocompute import cavity, records, report, scheduler
 
 ROOT = Path(__file__).resolve().parent
-LOG = ROOT / "results" / "experiments.jsonl"
+LOGS = {"Apple M1 (Mac)": ROOT / "results" / "experiments.jsonl", "NVIDIA GTX 960 (PC)": ROOT / "results" / "gtx960.jsonl"}
 BLUE, ORANGE, AQUA, YELLOW = "#257de0", "#f47230", "#00b894", "#f2a600"
 INK, MUTED, GRID = "#191919", "#666666", "#e7e7e7"
 # one colour per solver everywhere, so a series never changes colour between charts
@@ -40,6 +40,8 @@ def colour(names, title=None):
 st.title("AeroCompute 2028")
 st.caption("How should a fixed computing budget be spent when the answer must stay accurate? An independent research prototype on generic "
            "equations. Not affiliated with any team, not FIA-approved, not a compliance tool, and it contains no car geometry.")
+machines = [m for m, path in LOGS.items() if path.exists()] or list(LOGS)[:1]
+LOG = LOGS[st.radio("Results measured on", machines, horizontal=True)]
 ok, message = records.verify(LOG)
 if not ok:
     st.error(f"The experiment log failed its integrity check: {message}")
@@ -50,7 +52,7 @@ if not records.read(LOG):
 
 rows = report.benchmark_rows(LOG)
 head = report.headline(rows)
-tabs = st.tabs(["CPU against GPU", "Accuracy", "Schedules run on this Mac", "125 kW planner (modelled)", "Audit trail"])
+tabs = st.tabs(["CPU against GPU", "Accuracy", "Schedules run on this machine", "125 kW planner (modelled)", "Audit trail"])
 
 with tabs[0]:
     st.subheader("Time to the same accuracy")
@@ -99,6 +101,8 @@ with tabs[0]:
         st.dataframe(pd.DataFrame(rows).drop(columns=["times_s"]), hide_index=True, width="stretch")
 
 with tabs[1]:
+    if not last("cavity") and not last("convergence"):
+        st.info("No accuracy study in this machine's log. Run the cavity and converge commands with its --log.")
     st.subheader("Flow solver: lid-driven cavity against published values")
     flows = {r["params"]["re"]: r for r in report.latest(LOG, "cavity")}
     if flows:
@@ -231,4 +235,4 @@ with tabs[4]:
     st.json(everything[-1]["environment"], expanded=False)
     a, b = st.columns(2)
     a.download_button("Download the report (Markdown)", report.markdown(LOG), "report.md")
-    b.download_button("Download the full log (JSONL)", LOG.read_text(), "experiments.jsonl")
+    b.download_button("Download the full log (JSONL)", LOG.read_text(), LOG.name)
