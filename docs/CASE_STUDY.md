@@ -49,11 +49,18 @@ I chose the problem, the regulation and the constraints: equal accuracy, no team
 (Claude) did most of the research, code, tests and drafting.** I am working through a study guide so that I can explain and change
 each part, and I expect to be questioned on it.
 
+## NVIDIA update, 23 December
+
+A separate Windows GTX 960 log now records an **8.82×** gain over the fastest recorded iterative CPU method at 2047²
+and matched accuracy (711.85 versus 6,278.26 ms). Direct CPU DST is faster still at **493.38 ms**. This reinforces the
+lesson to choose the algorithm before the hardware. The Windows log lacks an exact source commit and CPU product name;
+see the [evidence limits](BENCHMARK_PROVENANCE.md) and [GTX tables](../reports/gtx960/report.md).
+
 ## Not shown
 
-* No NVIDIA result: the CUDA path is written but has never been run.
+* No NVIDIA convergence/reference-validation study or live scheduling measurement in the supplied GTX log.
 * No energy or power measurement.
 * No 3D, turbulent or vehicle flow, and no claim about any team's systems or about FIA compliance.
 
-**Next:** repeat the same experiment on an NVIDIA GPU with double precision and its own memory.
+**Next:** repeat the NVIDIA experiment with complete source and machine provenance and a second timing session.
 Details: [technical report](TECHNICAL_REPORT.md).
