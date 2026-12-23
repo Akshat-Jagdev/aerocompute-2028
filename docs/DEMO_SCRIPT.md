@@ -1,45 +1,28 @@
-# Two-minute demo
+# Two-minute engineering demonstration
 
-Before you start: run `.venv/bin/streamlit run app.py`, select Apple M1 results, open the first tab, and close other apps. The main demo below uses the M1 log; the optional NVIDIA segment follows.
+Terminal only, in the project folder. Run it once beforehand. No live timing: a busy laptop would make it meaningless.
 
-**0:00, title.**
-"From 2028, Formula 1 teams may use GPUs for aerodynamic simulation, but the rated power of their installed processors is capped at
-125 kilowatts. I wanted to know when a GPU is worth its share of that budget, if the answer has to stay just as accurate. This is an
-independent project on generic equations, built with a lot of AI help."
+**0:00, the question.** "When is a GPU the right choice, if every answer has to be equally accurate? This is an independent project on generic equations, built with a lot of AI help."
 
-**0:20, *CPU against GPU*.**
-"Every solver here must reach the same accuracy before I time it. On my laptop the GPU loses on small grids and only ties on the
-largest. The green line is a direct CPU solver, and it beats both, though it only works on simple boxes. These failures
-are single precision running out of digits. Correcting it in double precision fixes them. With a looser target in single precision only, the GPU wins two of five grids, by 17% at most."
+**0:15, evidence first.** `.venv/bin/python -m aerocompute claims`
+"Every headline number is recomputed from a tamper-evident log. Some are failures: C14 is a prediction interval that should have held 16 times in 20 and held 9."
 
-**0:50, *Accuracy*.**
-"This is a real flow solver, for a box of fluid with a moving lid. The line is mine and the circles are published values. When I refine
-the grid, my results converge to a published high-accuracy solution."
+**0:40, algorithm before processor.** Open `reports/m1-v1/report.md`, section *Workloads*.
+"Same 3D problem, same accuracy. Solve it once, and a simple CPU method wins. Solve it many times, and PETSc's multigrid wins, because set-up is paid once. My laptop's GPU wins neither."
 
-**1:10, *Schedules run on this machine*.**
-"Here I ran the schedules for real. Orange is the prediction and blue is what happened. My first plans were almost three times too
-optimistic, because I had timed jobs one at a time. The lower chart suggests why: large jobs compete for the same memory."
+**1:05, precision.** Section *thermal1*.
+"This is a published heat-conduction matrix. Single precision alone misses the target by a factor of 17, so it is logged as failed and never ranked."
 
-**1:35, *125 kW planner*.**
-"This part is a model, with invented hardware. An accelerator rated at 700 watts must be more than 1.75 times faster than a 400 watt
-CPU to break even in a large fleet. The gain drops quickly if some work has to stay on CPUs."
+**1:20, planning real work.** `.venv/bin/python -m aerocompute --log results/m1-v1.jsonl plan configs/batch_example.json`
+"It places jobs using times measured under load, gives a range, and compares with the proven optimum. It names any job whose time is only an estimate. That matters: with estimated times, my optimiser once lost by 38%."
 
-**1:50, *Audit trail*.**
-"Handled Python failures are logged too. A separate GTX 960 log is now included, with its missing source provenance disclosed."
+**1:50, limits.** "One laptop, small problems, and no GPU multigrid. The next NVIDIA run has to test the threaded direct solver, which may well beat the T4."
 
 ## Likely questions
 
-* *So the GPU was useless?* On this machine, nearly: at full accuracy it never clearly won, and in single precision it won by 17% at most. A data-centre GPU has double precision and its own memory, and I
-  have not tested one.
-* *Did you write this?* "AI wrote most of the code. I set the question and the rules, and I can take you through any part you choose."
-  **Only say the last part once it is true.** Use the [study guide](STUDY_GUIDE.md).
-* *How does this help us?* "It may not directly. I know nothing about your systems. It shows how I approach a constrained problem and
-  report a result I did not hope for."
+* *Did you write this?* "AI wrote most of the code. I set the question and the rules, and I can take you through any part you choose." **Only say the last part once it is true.** Use the [study guide](STUDY_GUIDE.md).
+* *Does it help us?* "I can't know; I have no knowledge of your systems. The method transfers: fix accuracy, use a strong baseline, time under load, and test predictions on unseen work."
+* *Why PETSc?* "It is an established solver I did not write, so it checks my answers and stops me comparing against a weak baseline."
+* *Why not a GPU multigrid?* "Not done. It is the most important missing comparison."
 
-## Optional NVIDIA comparison
-
-Switch “Results measured on” to NVIDIA GTX 960. At 2047², point out both the 8.82× gain over iterative CPU
-and the faster direct CPU DST result (493.38 versus 711.85 ms). Explain that an algorithm can matter more than
-processor choice. This log has no reference-validation study or live scheduling measurements, so return to M1
-for those tabs. The exact GTX source commit and CPU product name are missing; the next run should record both.
-See [benchmark provenance](BENCHMARK_PROVENANCE.md).
+The dashboard (`.venv/bin/streamlit run app.py`) shows the earlier 2D and flow results.

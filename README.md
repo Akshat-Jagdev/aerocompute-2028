@@ -11,10 +11,31 @@ That makes hardware choice an optimisation problem. This project studies it with
 3. **A scheduler** that picks hardware under a rated-power budget and places jobs, judged against strong baselines, proven
    optima and a certified bound.
 
-Results and limitations: [technical report](docs/TECHNICAL_REPORT.md) · [generated tables](reports/report.md) · [two-page case study](docs/CASE_STUDY.md)
+4. **Measured dispatch**: predicts and runs a batch on real hardware, and reports when its prediction interval fails.
+
+**Reviewing this? Start here:** [v1.0 technical note](docs/TECHNICAL_NOTE.md) (findings, architecture, limits) · [evidence table](docs/EVIDENCE.md) · [two-minute demonstration](docs/DEMO_SCRIPT.md)
+
+```bash
+.venv/bin/python -m aerocompute doctor     # what works on this machine, and how to fix what does not
+.venv/bin/python -m aerocompute claims     # recompute every headline number from the logs, in seconds
+```
+
+Earlier results: [technical report](docs/TECHNICAL_REPORT.md) · [generated tables](reports/report.md) · [two-page case study](docs/CASE_STUDY.md)
 
 > Independent research prototype by Akshat Jagdev, built with heavy AI assistance. Not affiliated with or endorsed by Ferrari, the
 > FIA or any team. No car geometry, team data or aerodynamic results. Not a compliance tool.
+
+## Newest results (Apple M1, v1.0 candidate)
+
+| Question | Answer at equal accuracy |
+|---|---|
+| 3D variable-coefficient diffusion, 95³, solved once | Simple CPU solver 0.73 s, M1 GPU 1.46 s, PETSc 1.51 s |
+| The same, per solve when repeated many times | PETSc 0.25 s, simple CPU solver 0.73 s, M1 GPU 1.44 s |
+| Published unstructured matrix (thermal1) | PETSc 0.17 s, best simple CPU solver 0.73 s. Single precision alone fails |
+| Do predicted finish times hold on unseen batches? | 9 of 20 in the first design (80% expected). 19 of 20 after recalibration (90% expected) |
+| Does the optimised plan beat earliest finish? | Yes on 5 of 5 batches when every size was timed. Not reliably when sizes were estimated |
+
+None of this has run on an NVIDIA GPU yet.
 
 ## Recorded GPU results
 
@@ -49,7 +70,7 @@ The separate Windows GTX 960 log records Python 3.13.14 and different package ve
 ```bash
 uv venv --python 3.12 .venv
 uv pip install -r requirements.lock          # exact versions used for the results
-.venv/bin/python -m pytest -q                # about 15 seconds
+.venv/bin/python -m pytest -q                # about 30 seconds
 .venv/bin/streamlit run app.py               # dashboard on the included results
 ```
 

@@ -67,4 +67,4 @@ thread, so this is not yet a win over the best CPU method. Below 511² the GPU l
 * No 3D, turbulent or vehicle flow, and no claim about any team's systems or about FIA compliance.
 
 **Next:** test a multi-threaded direct CPU solver and repeat the Tesla T4 run in a second full session.
-Details: [technical report](TECHNICAL_REPORT.md).
+Details: [technical report](TECHNICAL_REPORT.md). Newer 3D, sparse-matrix and dispatch results: [technical note](TECHNICAL_NOTE.md).

@@ -1,9 +1,14 @@
 # HANDOVER
 
-**Owner:** Claude Code, 23 December 2026: v1.0 candidate on local branch `v1-candidate`. Four Claude subagents work in parallel, one owner per file:
-(A) records.py, `__main__.py`, doctor.py, schemas/, configs/. (B) tests/test_workloads.py, tests/test_placement.py. (C) solver.py, bench.py, report.py, app.py, notebooks/, KAGGLE_RUN.md.
-(D) .github/, env/, requirements*. Lead: elliptic.py, workloads.py, runtime.py, claims.py, docs/, this file, and every timing run. **Next:** Codex reviews when this line says so.
+**Owner:** Claude Code, 23 December 2026: v1.0 candidate on local branch `v1-candidate`. Claude owns every file. Codex reviews **read-only** and writes no project files; Claude records its findings below.
+**Next:** Codex review, then Claude fixes, then Akshat decides on a push and runs the second T4 session.
 **Rule from Akshat:** commit after every file save. Do not push, publish or send anything without Akshat's approval.
+
+## v1.0 candidate — 23 December 2026
+
+New: `elliptic.py`, `workloads.py`, `petsc*.py` (3D diffusion, thermal1, PETSc baseline), `placement.py` and `runtime.py` (measured dispatch), `claims.py`, `doctor.py`, `schemas/`, CI, Linux lock.
+Evidence: `results/m1-v1.jsonl` (85 records, head 585b7c053eaf), `reports/m1-v1/`, `docs/claims.json`, `docs/EVIDENCE.md`. Older logs and reports are unchanged.
+Not run: second T4 session, threaded direct solver on T4, Linux lock, CI. Nothing pushed. Start with `docs/TECHNICAL_NOTE.md`.
 
 ## State
 

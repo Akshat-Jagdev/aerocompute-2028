@@ -121,7 +121,18 @@ schedule can beat 1/rate. That turns "looks good" into "at most this far from pe
 * Q: Does 125 kW mean 125 kW from the wall? *(No. It is the sum of datasheet ratings.)*
 * Exercise: change `y` to 1.5 in a config file, predict the change in the mix, then run it.
 
-## 8. Words to use carefully
+## 8. The v1.0 workloads and dispatch (elliptic.py, workloads.py, runtime.py)
+
+Read the [technical note](TECHNICAL_NOTE.md) first, then answer these without looking:
+
+* **Why harmonic or midpoint coefficients at faces?** Flux leaves one cell and enters the next, so both must use the same face value. That keeps the matrix symmetric. Here k is smooth, so its midpoint value is second-order accurate.
+* **Why does PCG need symmetry and positive definiteness?** It minimises an energy that only exists for such matrices. That is why non-symmetric matrices are rejected.
+* **Why does PETSc need 6 iterations and Jacobi-PCG 257?** Multigrid removes slow, smooth errors on coarser grids. Jacobi only sees each unknown's neighbours. Multigrid pays with an expensive set-up.
+* **Why can float32 stall?** Its rounding error is about 6e-8 and is amplified by the matrix's condition number.
+* **What does the 90% interval mean?** With 19 calibration ratios, a new batch *like those* falls between the smallest and largest with probability 18/20. It says nothing about a different kind of batch.
+* **Why did the first interval fail?** It was calibrated on timed sizes and tested on estimated ones, so the batches were not alike.
+
+## 9. Words to use carefully
 
 | Say | Do not say |
 |---|---|

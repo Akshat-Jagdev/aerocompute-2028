@@ -4,6 +4,7 @@ docs/claims.json holds the claims; docs/EVIDENCE.md is generated from it with `c
 the recorded log. It does not mean that another machine would give the same number.
 """
 import json
+import statistics
 from pathlib import Path
 
 from . import bench, records, report, runtime, workloads
@@ -60,13 +61,25 @@ def petsc_agreement(log):
     return max(r["result"]["petsc_distance"] for r in report.latest(log, "workload-reference")), None
 
 
-def dispatch(log, field, rule=None):
-    r = runtime.score(_latest(log, "dispatch-validation")["result"]["batches"])
+def gpu_size_anomaly(log, slow, fast):
+    """GPU run time of the smaller cube over that of the larger one, both timed alone. Above 1 means less work took longer."""
+    solo = _latest(log, "runtime-profile")["result"]["solo"]
+    return statistics.median(solo[slow]["gpu"]) / statistics.median(solo[fast]["gpu"]), None
+
+
+def threaded_direct_gain(log, n):
+    """Direct solver: one thread over all threads."""
+    t = {r["method"]: r["times_s"] for r in report.benchmark_rows(log) if r["n"] == n and r["test"] == "matched" and r["method"] in bench.DIRECT}
+    return bench.ratio_ci(t["dst"], t["dst-mt"])
+
+
+def dispatch(log, seed, field, rule=None):
+    r = runtime.score(_latest(log, "dispatch-validation", seed=seed)["result"]["batches"])
     return (r["rules"][rule] if rule else r)[field], None
 
 
 CHECKS = {f.__name__: f for f in (gpu_vs_iterative, gpu_vs_direct, worst_error, order, cavity_error, workload_ratio, workload_accuracy,
-                                  petsc_agreement, dispatch)}
+                                  petsc_agreement, gpu_size_anomaly, threaded_direct_gain, dispatch)}
 
 
 def evaluate(claim):

@@ -1,0 +1,242 @@
+{
+ "claims": [
+  {
+   "id": "C1",
+   "statement": "2D Poisson observed order on the finest grid pair, T4 run",
+   "log": "results/kaggle-20261223T094853Z.jsonl",
+   "check": "order",
+   "args": {},
+   "expect": 2.01,
+   "decimals": 2,
+   "limits": "Smooth solution on a square."
+  },
+  {
+   "id": "C2",
+   "statement": "3D variable-coefficient diffusion observed order on the finest grid pair",
+   "log": "results/m1-v1.jsonl",
+   "check": "order",
+   "args": {
+    "kind": "convergence-3d"
+   },
+   "expect": 2.04,
+   "decimals": 2,
+   "limits": "Smooth solution on a cube, coefficient contrast about 20."
+  },
+  {
+   "id": "C3",
+   "statement": "Lid-driven cavity at Re = 100 against a published spectral solution, largest difference after extrapolation",
+   "log": "results/kaggle-20261223T094853Z.jsonl",
+   "check": "cavity_error",
+   "args": {},
+   "at_most": 1e-05,
+   "limits": "2D laminar flow only."
+  },
+  {
+   "id": "C4",
+   "statement": "Largest error of any ranked 2D answer, as a multiple of the grid's own error (T4)",
+   "log": "results/kaggle-20261223T094853Z.jsonl",
+   "check": "worst_error",
+   "args": {},
+   "at_most": 1.05,
+   "limits": "Accuracy target, not a speed claim."
+  },
+  {
+   "id": "C5",
+   "statement": "Largest error of any ranked 3D or sparse answer, as a multiple of its limit",
+   "log": "results/m1-v1.jsonl",
+   "check": "workload_accuracy",
+   "args": {},
+   "at_most": 1.0,
+   "limits": "The sparse limit is distance to a float64 reference: that matrix has no exact solution."
+  },
+  {
+   "id": "C6",
+   "statement": "Largest relative difference between this project's float64 answers and PETSc's",
+   "log": "results/m1-v1.jsonl",
+   "check": "petsc_agreement",
+   "args": {},
+   "at_most": 1e-10,
+   "limits": "Two codes solving the same assembled system. It does not test the discretisation."
+  },
+  {
+   "id": "C7",
+   "statement": "T4 against the fastest iterative CPU solver, 2047 squared, default 2 CPU threads",
+   "log": "results/kaggle-20261223T094853Z.jsonl",
+   "check": "gpu_vs_iterative",
+   "args": {
+    "n": 2047
+   },
+   "expect": 9.27,
+   "decimals": 2,
+   "limits": "8.84 with all 4 CPU threads (reports/kaggle-20261223T094853Z/summary.md). One session."
+  },
+  {
+   "id": "C8",
+   "statement": "T4 against the direct CPU solver on ONE thread, 2047 squared",
+   "log": "results/kaggle-20261223T094853Z.jsonl",
+   "check": "gpu_vs_direct",
+   "args": {
+    "n": 2047
+   },
+   "expect": 1.28,
+   "decimals": 2,
+   "limits": "Not a win over the best CPU code: the threaded solver has not been timed on that machine."
+  },
+  {
+   "id": "C9",
+   "statement": "GTX 960 against the fastest iterative CPU solver, 2047 squared",
+   "log": "results/gtx960.jsonl",
+   "check": "gpu_vs_iterative",
+   "args": {
+    "n": 2047
+   },
+   "expect": 8.82,
+   "decimals": 2,
+   "limits": "Supplied log without source commit or CPU name."
+  },
+  {
+   "id": "C10",
+   "statement": "Direct solver gain from using all CPU threads, 2047 squared, M1",
+   "log": "results/m1-v1.jsonl",
+   "check": "threaded_direct_gain",
+   "args": {
+    "n": 2047
+   },
+   "expect": 2.75,
+   "decimals": 2,
+   "limits": "One machine, one session. The gain on the T4 machine is unknown."
+  },
+  {
+   "id": "C11",
+   "statement": "M1 GPU against the fastest iterative CPU solver, 2047 squared",
+   "log": "results/m1-v1.jsonl",
+   "check": "gpu_vs_iterative",
+   "args": {
+    "n": 2047
+   },
+   "expect": 1.04,
+   "decimals": 2,
+   "limits": "One machine, one session. The direct solver was 13 times faster than both."
+  },
+  {
+   "id": "C12",
+   "statement": "M1 GPU against the fastest CPU solver, 3D diffusion 95 cubed, one right-hand side",
+   "log": "results/m1-v1.jsonl",
+   "check": "workload_ratio",
+   "args": {
+    "workload": "diffusion3d-95",
+    "phase": "total"
+   },
+   "expect": 0.5,
+   "decimals": 2,
+   "limits": "One machine, one session. The GPU has no multigrid here."
+  },
+  {
+   "id": "C13",
+   "statement": "M1 GPU against the fastest CPU solver, 3D diffusion 95 cubed, solve only",
+   "log": "results/m1-v1.jsonl",
+   "check": "workload_ratio",
+   "args": {
+    "workload": "diffusion3d-95",
+    "phase": "solve"
+   },
+   "expect": 0.17,
+   "decimals": 2,
+   "limits": "One machine, one session. Compares unlike methods: PETSc multigrid on CPU, Jacobi-PCG on GPU."
+  },
+  {
+   "id": "C14",
+   "statement": "Dispatch run 1: finish times inside a nominal 80% interval, of 20 (failed)",
+   "log": "results/m1-v1.jsonl",
+   "check": "dispatch",
+   "args": {
+    "seed": 2028,
+    "field": "inside_interval"
+   },
+   "expect": 9,
+   "decimals": 0,
+   "limits": "Reported because it failed."
+  },
+  {
+   "id": "C15",
+   "statement": "Dispatch run 2, some sizes estimated: inside a nominal 90% interval, of 20",
+   "log": "results/m1-v1.jsonl",
+   "check": "dispatch",
+   "args": {
+    "seed": 2029,
+    "field": "inside_interval"
+   },
+   "expect": 19,
+   "decimals": 0,
+   "limits": "Interval is wide: 0.84 to 1.87 times the prediction."
+  },
+  {
+   "id": "C16",
+   "statement": "Dispatch run 2: optimised plan time over earliest finish, worst batch",
+   "log": "results/m1-v1.jsonl",
+   "check": "dispatch",
+   "args": {
+    "seed": 2029,
+    "field": "worst_over_greedy",
+    "rule": "optimised"
+   },
+   "expect": 1.38,
+   "decimals": 2,
+   "limits": "Shows that the optimiser can lose when run times are estimated."
+  },
+  {
+   "id": "C17",
+   "statement": "Dispatch run 3, every size timed: inside a nominal 90% interval, of 20",
+   "log": "results/m1-v1.jsonl",
+   "check": "dispatch",
+   "args": {
+    "seed": 2030,
+    "field": "inside_interval"
+   },
+   "expect": 19,
+   "decimals": 0,
+   "limits": "Five batches; the four rules on one batch are not independent."
+  },
+  {
+   "id": "C18",
+   "statement": "Dispatch run 3: optimised plan time over earliest finish, median batch",
+   "log": "results/m1-v1.jsonl",
+   "check": "dispatch",
+   "args": {
+    "seed": 2030,
+    "field": "measured_over_greedy",
+    "rule": "optimised"
+   },
+   "expect": 0.81,
+   "decimals": 2,
+   "limits": "Five batches on one laptop."
+  },
+  {
+   "id": "C19",
+   "statement": "Dispatch run 3: optimised plan time over earliest finish, worst batch",
+   "log": "results/m1-v1.jsonl",
+   "check": "dispatch",
+   "args": {
+    "seed": 2030,
+    "field": "worst_over_greedy",
+    "rule": "optimised"
+   },
+   "expect": 0.91,
+   "decimals": 2,
+   "limits": "Five batches on one laptop."
+  },
+  {
+   "id": "C20",
+   "statement": "M1 GPU run time at 47 cubed over that at 63 cubed (less work, longer time)",
+   "log": "results/m1-v1.jsonl",
+   "check": "gpu_size_anomaly",
+   "args": {
+    "slow": "diffusion3d-47",
+    "fast": "diffusion3d-63"
+   },
+   "expect": 1.8,
+   "decimals": 1,
+   "limits": "The cause inside the GPU software was not investigated."
+  }
+ ]
+}

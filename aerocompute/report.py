@@ -222,10 +222,11 @@ def dispatch_sections(log):
                           [[n, k, mid(q["solo"][n][k]), mid(q["loaded"][n][k]), len(q["loaded"][n][k])] for n, k in cells]), ""]
             if q["not_eligible"]:
                 out += [table(["not eligible", "reason"], list(q["not_eligible"].items())), ""]
-    for r in latest(log, "dispatch-validation")[-1:]:
+    for r in latest(log, "dispatch-validation"):          # every design, not only the newest
         if r["status"] == "ok":
             q = r["result"]
-            out += ["## Dispatch on held-out batches (measured)", "",
+            out += [f"## Dispatch on held-out batches (measured), seed {r['params']['seed']}", "",
+                    f"Job types never timed, only estimated: {', '.join(q['unseen_types']) or 'none'}. Calibration batches: {r['params']['calibration_batches']}.", "",
                     f"{len(q['batches'])} batches the profile never saw, {r['params']['rounds']} rounds each. Finish time fell inside the predicted interval in "
                     f"{q['inside_interval']} of {q['predictions']} cases (nominal {q['coverage_expected']:.0%}; rules on one batch are not independent). "
                     f"Prediction error: median {q['median_error']:.1%}, worst {q['worst_error']:.1%}. Plans from one-at-a-time timings took "
