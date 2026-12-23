@@ -1,0 +1,77 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Measured dispatch: profile, calibrate, validate on held-out batches",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema",
+  "profile_sizes",
+  "held_out_sizes",
+  "matrices",
+  "cpu_workers",
+  "repeats",
+  "calibration_batches",
+  "batch_jobs",
+  "held_out_batches",
+  "rounds",
+  "seed"
+ ],
+ "properties": {
+  "schema": {
+   "const": "aerocompute/dispatch.v1"
+  },
+  "profile_sizes": {
+   "type": "array",
+   "items": {
+    "type": "integer",
+    "minimum": 3
+   },
+   "uniqueItems": true,
+   "minItems": 1
+  },
+  "held_out_sizes": {
+   "type": "array",
+   "items": {
+    "type": "integer",
+    "minimum": 3
+   },
+   "uniqueItems": true,
+   "minItems": 0
+  },
+  "matrices": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "pattern": "\\.json$"
+   },
+   "uniqueItems": true
+  },
+  "cpu_workers": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "repeats": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "calibration_batches": {
+   "type": "integer",
+   "minimum": 2
+  },
+  "batch_jobs": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "held_out_batches": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "rounds": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "seed": {
+   "type": "integer"
+  }
+ }
+}

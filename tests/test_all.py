@@ -356,7 +356,7 @@ def test_infeasible_and_invalid_inputs():
             bad()
 
 
-@pytest.mark.parametrize("cfg", sorted((ROOT / "configs").glob("*.json")), ids=lambda p: p.stem)
+@pytest.mark.parametrize("cfg", sorted(p for p in (ROOT / "configs").glob("*.json") if "devices" in json.loads(p.read_text())), ids=lambda p: p.stem)
 def test_shipped_scenarios(cfg):
     result = scheduler.compare(*scheduler.load(json.loads(cfg.read_text())))
     best = result["policies"]["optimised"]

@@ -1,0 +1,20 @@
+{
+ "schema": "aerocompute/batch.v1",
+ "jobs": [
+  {
+   "type": "diffusion3d-31",
+   "count": 4
+  },
+  {
+   "type": "diffusion3d-55",
+   "count": 3
+  },
+  {
+   "type": "thermal1",
+   "count": 2,
+   "devices": [
+    "cpu"
+   ]
+  }
+ ]
+}

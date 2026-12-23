@@ -1,0 +1,20 @@
+{
+ "schema": "aerocompute/workloads.v1",
+ "diffusion_sizes": [
+  63,
+  95,
+  127,
+  159
+ ],
+ "matrices": [
+  "thermal1.json",
+  "thermal2.json"
+ ],
+ "rounds": 7,
+ "petsc_ranks": [
+  1,
+  2,
+  4
+ ],
+ "max_case_s": 180
+}

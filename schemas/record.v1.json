@@ -1,0 +1,424 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "One line of an experiment log",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "time_utc",
+  "kind",
+  "rules_label",
+  "params",
+  "params_hash",
+  "status",
+  "result",
+  "error",
+  "environment",
+  "prev_hash",
+  "record_hash"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": 1
+  },
+  "time_utc": {
+   "type": "string",
+   "minLength": 1
+  },
+  "kind": {
+   "type": "string",
+   "minLength": 1
+  },
+  "rules_label": {
+   "type": "string",
+   "minLength": 1
+  },
+  "params": {
+   "type": "object"
+  },
+  "params_hash": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{64}$"
+  },
+  "status": {
+   "enum": [
+    "ok",
+    "failed"
+   ]
+  },
+  "result": {},
+  "error": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "environment": {
+   "type": "object"
+  },
+  "prev_hash": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{64}$"
+  },
+  "record_hash": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{64}$"
+  }
+ },
+ "allOf": [
+  {
+   "if": {
+    "properties": {
+     "status": {
+      "const": "failed"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "error": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "kind": {
+      "const": "workload"
+     },
+     "status": {
+      "const": "ok"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "result": {
+      "type": "object",
+      "required": [
+       "tol",
+       "iterations",
+       "error_over_limit",
+       "true_residual",
+       "setup",
+       "solve",
+       "total",
+       "memory_bytes",
+       "memory_kind"
+      ],
+      "properties": {
+       "error_over_limit": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "setup": {
+        "type": "object",
+        "required": [
+         "median_s",
+         "min_s",
+         "max_s",
+         "median_ci95_s",
+         "times_s"
+        ],
+        "properties": {
+         "median_s": {
+          "type": "number",
+          "minimum": 0
+         },
+         "times_s": {
+          "type": "array",
+          "items": {
+           "type": "number",
+           "minimum": 0
+          },
+          "minItems": 1
+         }
+        }
+       },
+       "solve": {
+        "type": "object",
+        "required": [
+         "median_s",
+         "min_s",
+         "max_s",
+         "median_ci95_s",
+         "times_s"
+        ],
+        "properties": {
+         "median_s": {
+          "type": "number",
+          "minimum": 0
+         },
+         "times_s": {
+          "type": "array",
+          "items": {
+           "type": "number",
+           "minimum": 0
+          },
+          "minItems": 1
+         }
+        }
+       },
+       "total": {
+        "type": "object",
+        "required": [
+         "median_s",
+         "min_s",
+         "max_s",
+         "median_ci95_s",
+         "times_s"
+        ],
+        "properties": {
+         "median_s": {
+          "type": "number",
+          "minimum": 0
+         },
+         "times_s": {
+          "type": "array",
+          "items": {
+           "type": "number",
+           "minimum": 0
+          },
+          "minItems": 1
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "kind": {
+      "const": "workload-reference"
+     },
+     "status": {
+      "const": "ok"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "result": {
+      "type": "object",
+      "required": [
+       "iterations",
+       "true_residual",
+       "petsc_distance",
+       "limit",
+       "provenance"
+      ],
+      "properties": {
+       "true_residual": {
+        "type": "number",
+        "minimum": 0
+       },
+       "limit": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "kind": {
+      "const": "runtime-profile"
+     },
+     "status": {
+      "const": "ok"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "result": {
+      "type": "object",
+      "required": [
+       "solo",
+       "loaded",
+       "memory_bytes",
+       "memory_limit_bytes",
+       "ratios",
+       "workers",
+       "solvers",
+       "not_eligible"
+      ],
+      "properties": {
+       "solo": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "array",
+          "items": {
+           "type": "number",
+           "minimum": 0
+          }
+         }
+        }
+       },
+       "loaded": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "array",
+          "items": {
+           "type": "number",
+           "minimum": 0
+          }
+         }
+        }
+       },
+       "ratios": {
+        "type": "array",
+        "items": {
+         "type": "number",
+         "exclusiveMinimum": 0
+        },
+        "minItems": 2
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "kind": {
+      "const": "dispatch-validation"
+     },
+     "status": {
+      "const": "ok"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "result": {
+      "type": "object",
+      "required": [
+       "batches",
+       "unseen_types",
+       "rules",
+       "coverage_expected",
+       "inside_interval",
+       "predictions",
+       "median_error",
+       "worst_error",
+       "solo_measured_over_predicted"
+      ],
+      "properties": {
+       "batches": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+         "type": "object",
+         "required": [
+          "batch",
+          "solo_predicted_s",
+          "rules"
+         ],
+         "properties": {
+          "rules": {
+           "type": "object",
+           "additionalProperties": {
+            "type": "object",
+            "required": [
+             "predicted_s",
+             "assignments",
+             "interval_s",
+             "optimum_s",
+             "times_s"
+            ],
+            "properties": {
+             "predicted_s": {
+              "type": "number",
+              "minimum": 0
+             },
+             "interval_s": {
+              "type": "array",
+              "items": {
+               "type": "number",
+               "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
+             },
+             "optimum_s": {
+              "type": [
+               "number",
+               "null"
+              ]
+             },
+             "times_s": {
+              "type": "array",
+              "items": {
+               "type": "number",
+               "minimum": 0
+              },
+              "minItems": 1
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "kind": {
+      "const": "convergence-3d"
+     },
+     "status": {
+      "const": "ok"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "result": {
+      "type": "object",
+      "required": [
+       "grids"
+      ],
+      "properties": {
+       "grids": {
+        "type": "array",
+        "minItems": 2,
+        "items": {
+         "type": "object",
+         "required": [
+          "n",
+          "unknowns",
+          "iterations",
+          "converged",
+          "error",
+          "true_residual",
+          "order"
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ ]
+}

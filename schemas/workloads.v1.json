@@ -1,0 +1,56 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Equal-accuracy workload benchmark",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema",
+  "diffusion_sizes",
+  "matrices",
+  "rounds",
+  "petsc_ranks",
+  "max_case_s"
+ ],
+ "properties": {
+  "schema": {
+   "const": "aerocompute/workloads.v1"
+  },
+  "diffusion_sizes": {
+   "type": "array",
+   "items": {
+    "type": "integer",
+    "minimum": 3
+   },
+   "uniqueItems": true,
+   "minItems": 0
+  },
+  "matrices": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "pattern": "\\.json$"
+   },
+   "uniqueItems": true
+  },
+  "rounds": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "petsc_ranks": {
+   "type": "array",
+   "items": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "uniqueItems": true,
+   "minItems": 1
+  },
+  "max_case_s": {
+   "type": "number",
+   "exclusiveMinimum": 0
+  },
+  "seed": {
+   "type": "integer"
+  }
+ }
+}

@@ -5,6 +5,7 @@ but anyone with write access can rewrite the whole file, and dropping the newest
 detected if the last hash was noted elsewhere (see head()).
 """
 import datetime
+import functools
 import hashlib
 import json
 import os
@@ -14,10 +15,48 @@ from pathlib import Path
 
 RULES = "FIA-2027-F1-SectionF-Iss02-2026-12-10/AppendixF2 (research label, not a compliance claim)"
 GENESIS = "0" * 64
+SCHEMAS = Path(__file__).resolve().parent.parent / "schemas"
+VERSION = 1               # of a log line; lines written before versioning have none and count as version 0
 
 
 def digest(obj):
     return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+
+
+@functools.cache
+def validator(name):
+    from jsonschema import Draft202012Validator
+    return Draft202012Validator(json.loads((SCHEMAS / f"{name}.json").read_text()))
+
+
+def problem(name, data):
+    """First schema violation as 'field: message', or None."""
+    e = min(validator(name).iter_errors(data), key=lambda e: list(map(str, e.absolute_path)), default=None)
+    return e and f"{'.'.join(map(str, e.absolute_path)) or 'top level'}: {e.message[:200]}"
+
+
+def read_config(path):
+    """A JSON config, checked against the schema it names, e.g. "schema": "aerocompute/workloads.v1"."""
+    known = sorted(p.stem for p in SCHEMAS.glob("*.json") if p.stem != "record.v1")
+    try:
+        config = json.loads(Path(path).read_text())
+    except json.JSONDecodeError as e:
+        raise ValueError(f"{path}: not valid JSON: {e}") from None
+    named = str(config.get("schema") if isinstance(config, dict) else None).removeprefix("aerocompute/")
+    if named not in known:
+        raise ValueError(f"{path}: schema: must be one of {', '.join('aerocompute/' + k for k in known)}")
+    if wrong := problem(named, config):
+        raise ValueError(f"{path}: {wrong}")
+    return config
+
+
+def cpu_name():
+    """Exact product name on Linux; platform.processor() only says x86_64 there."""
+    try:
+        names = [line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines() if line.startswith("model name")]
+    except OSError:
+        names = []
+    return names[0] if names else platform.processor() or None
 
 
 def environment():
@@ -36,8 +75,9 @@ def environment():
     env = {
         "platform": platform.platform(),
         "machine": platform.machine(),
-        "cpu": run("sysctl", "-n", "machdep.cpu.brand_string") or platform.processor() or None,
+        "cpu": run("sysctl", "-n", "machdep.cpu.brand_string") or cpu_name(),
         "cpu_count": os.cpu_count(),
+        "cpus_available": len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count(),
         "python": platform.python_version(),
         "numpy": numpy.__version__,
         "torch": torch.__version__,
@@ -75,8 +115,19 @@ def verify(path):
             return False, f"record {i}: content changed"
         if rec.get("params_hash") != digest(rec.get("params")):
             return False, f"record {i}: parameter hash mismatch"
+        version = rec.get("schema_version", 0)
+        if version not in (0, VERSION):
+            return False, f"record {i}: schema version {version} is newer than this program understands"
+        if version and (wrong := problem("record.v1", rec)):
+            return False, f"record {i}: {wrong}"
         prev = rec["record_hash"]
     return True, f"{len(records)} records, head {prev[:12]}"
+
+
+def versions(path):
+    """How many lines of each schema version, e.g. {0: 223, 1: 12}."""
+    found = [r.get("schema_version", 0) for r in read(path)]
+    return {v: found.count(v) for v in sorted(set(found))}
 
 
 def head(path):
@@ -92,6 +143,7 @@ def append(path, kind, params, result=None, status="ok", error=None, env=None):
     if not ok:
         raise RuntimeError(f"refusing to append to a damaged log: {message}")
     rec = {
+        "schema_version": VERSION,
         "time_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "kind": kind, "rules_label": RULES, "params": params, "params_hash": digest(params),
         "status": status, "result": result, "error": error,
@@ -99,6 +151,8 @@ def append(path, kind, params, result=None, status="ok", error=None, env=None):
         "prev_hash": head(path),
     }
     rec["record_hash"] = digest(rec)
+    if wrong := problem("record.v1", json.loads(json.dumps(rec, allow_nan=False))):   # as it will be read back
+        raise ValueError(f"record of kind '{kind}' does not fit its schema: {wrong}")
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a") as fh:  # shortcut: single writer assumed, add file locking before parallel runs
         fh.write(json.dumps(rec, sort_keys=True, allow_nan=False) + "\n")

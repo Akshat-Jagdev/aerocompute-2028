@@ -1,0 +1,13 @@
+{
+ "schema": "aerocompute/workloads.v1",
+ "diffusion_sizes": [
+  15,
+  31
+ ],
+ "matrices": [],
+ "rounds": 3,
+ "petsc_ranks": [
+  1
+ ],
+ "max_case_s": 30
+}

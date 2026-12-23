@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import bench, live, records, report, scheduler, study
+from . import bench, doctor, live, records, report, runtime, scheduler, study, workloads
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG = ROOT / "results" / "experiments.jsonl"
@@ -75,6 +75,51 @@ def show_converge(log):
         print(f"n={c['n']:4d}  V-cycles={c['iterations']:3d}  L2={c['l2_error']:.3e}  order={c['order'] and round(c['order'], 3)}")
 
 
+def show_converge3d(log):
+    for g in workloads.order_study(log):
+        print(f"n={g['n']:4d}  unknowns={g['unknowns']:8d}  its={g['iterations']:4d}  error={g['error']:.3e}  order={g['order'] and round(g['order'], 3)}  residual={g['true_residual']:.1e}")
+
+
+def expect(path, schema):
+    config = records.read_config(path)
+    if config["schema"] != f"aerocompute/{schema}":
+        raise ValueError(f"{path}: this command needs a config with schema aerocompute/{schema}, not {config['schema']}")
+    return config
+
+
+def show_dispatch_measured(path, log):
+    profile, r = runtime.run(log, expect(path, "dispatch.v1"), Path(path).parent)
+    for what, why in profile["not_eligible"].items():
+        print(f"not eligible: {what}: {why}")
+    print(f"held-out batches: {len(r['batches'])}, with job types never timed: {', '.join(r['unseen_types']) or 'none'}")
+    for name, s in r["rules"].items():
+        gap = s["predicted_gap_to_optimum_max"]
+        print(f"  {name:10s} measured / earliest finish: median {s['measured_over_greedy']:.2f} [{s['best_over_greedy']:.2f}, {s['worst_over_greedy']:.2f}]   "
+              + (f"worst predicted gap to the optimum {gap:.1%} ({s['optimum_proved']} proved)" if s["optimum_proved"] else "no optimum proved"))
+    print(f"finish time inside its interval: {r['inside_interval']} of {r['predictions']} (expected share {r['coverage_expected']:.0%})\n"
+          f"prediction error: median {r['median_error']:.1%}, worst {r['worst_error']:.1%}\n"
+          f"planned from solo run times instead: measured / predicted {r['solo_measured_over_predicted']:.2f}")
+
+
+def show_plan(path, rule, log):
+    batch, found = expect(path, "batch.v1")["jobs"], [r for r in report.latest(log, "runtime-profile") if r["status"] == "ok"]
+    if not found:
+        raise ValueError(f"{log} has no runtime profile; run 'measure-dispatch CONFIG' with this --log first")
+    record, here = found[-1], records.environment()
+    if any(record["environment"].get(k) != here.get(k) for k in ("cpu", "cuda_device")):
+        print("WARNING: this profile was measured on another machine", file=sys.stderr)
+    p = runtime.plan(record["result"], batch, rule)
+    print(f"profile of {record['time_utc']} on {record['environment'].get('cpu')}, rule: {rule}")
+    slots = {}
+    for a in p["assignments"]:
+        slots.setdefault((a["slot"], a["device"]), []).append(a["job"])
+    for (slot, device), names in sorted(slots.items()):
+        print(f"  worker {slot} ({device}): " + ", ".join(f"{names.count(n)} x {n}" for n in dict.fromkeys(names)))
+    print(f"predicted finish {p['predicted_s']:.2f} s"
+          + (f", interval {p['interval_s'][0]:.2f} to {p['interval_s'][1]:.2f} s (covers {p['coverage']:.0%} of batches like the calibration ones)" if p["interval_s"] else ""))
+    print(f"exact optimum under the same run times {p['optimum_s']:.2f} s" if p["optimum_s"] else "exact optimum: not proved for this batch")
+
+
 def show_cavity(log):
     for re, r in bench.cavity_study(log):
         for g in r["grids"]:
@@ -95,6 +140,19 @@ def run(a):
             print(f"{d}: {'available' if d in env['devices_available'] else 'NOT available'}")
     elif a.cmd == "converge":
         show_converge(a.log)
+    elif a.cmd == "converge3d":
+        show_converge3d(a.log)
+    elif a.cmd == "workload":
+        workloads.run(a.log, expect(a.config, "workloads.v1"), Path(a.config).parent)
+    elif a.cmd == "measure-dispatch":
+        show_dispatch_measured(a.config, a.log)
+    elif a.cmd == "plan":
+        show_plan(a.batch, a.rule, a.log)
+    elif a.cmd == "doctor":
+        return doctor.run()
+    elif a.cmd == "claims":
+        from . import claims
+        return claims.run(a.write)
     elif a.cmd == "cavity":
         show_cavity(a.log)
     elif a.cmd == "bench":
@@ -119,7 +177,7 @@ def run(a):
         print(f"wrote {report.export(a.log, a.out)}")
     elif a.cmd == "verify":
         ok, message = records.verify(a.log)
-        print(("OK: " if ok else "FAILED: ") + message)
+        print(("OK: " if ok else "FAILED: ") + message + ("; schema versions " + ", ".join(f"v{v}: {n}" for v, n in records.versions(a.log).items()) if ok else ""))
         return 0 if ok else 1
     return 0
 
@@ -130,6 +188,17 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("detect", help="what hardware is really available")
     sub.add_parser("converge", help="Poisson: error against the exact solution on five grids")
+    sub.add_parser("converge3d", help="3D variable-coefficient diffusion: error against the exact solution on three grids")
+    w = sub.add_parser("workload", help="3D diffusion and published matrices at equal accuracy, against PETSc")
+    w.add_argument("config", help="e.g. configs/workloads_quick.json")
+    m = sub.add_parser("measure-dispatch", help="profile this machine, then test predictions and dispatch rules on held-out batches")
+    m.add_argument("config", help="e.g. configs/dispatch_quick.json")
+    pl = sub.add_parser("plan", help="place a batch on this machine's workers, using the newest runtime profile in --log")
+    pl.add_argument("batch", help="e.g. configs/batch_example.json")
+    pl.add_argument("--rule", choices=runtime.RULES, default="optimised")
+    sub.add_parser("doctor", help="check the installation and say how to fix it")
+    c = sub.add_parser("claims", help="recompute every published number from the logs")
+    c.add_argument("--write", action="store_true", help="also rewrite the evidence table")
     sub.add_parser("cavity", help="Navier-Stokes cavity: grid refinement and published values")
     b = sub.add_parser("bench", help="time to equal accuracy, every solver and backend")
     b.add_argument("--sizes", type=int, nargs="+", default=[127, 255, 511, 1023, 2047], help="each must be 2^k - 1")
@@ -155,10 +224,14 @@ def main(argv=None):
     try:
         return run(a)
     except Exception as e:                       # kind "command": the report must not read it as a result
-        if a.cmd in ("converge", "cavity", "bench", "kernel", "profile", "live", "study", "float32"):
+        if a.cmd in ("converge", "cavity", "bench", "kernel", "profile", "live", "study", "float32", "converge3d", "workload", "measure-dispatch"):
             records.append(a.log, "command", {k: v for k, v in vars(a).items() if k != "log"}, status="failed", error=f"{type(e).__name__}: {e}")
         raise
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (ValueError, RuntimeError, OSError) as e:      # expected problems; anything else is a bug and keeps its traceback
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(2)
