@@ -14,6 +14,7 @@ from aerocompute import cavity, records, report, scheduler
 
 ROOT = Path(__file__).resolve().parent
 LOGS = {"Apple M1 (Mac)": ROOT / "results" / "experiments.jsonl", "NVIDIA GTX 960 (PC)": ROOT / "results" / "gtx960.jsonl"}
+LOGS |= {f"Kaggle GPU, run {p.stem.removeprefix('kaggle-')}": p for p in sorted((ROOT / "results").glob("kaggle-*.jsonl"))}
 BLUE, ORANGE, AQUA, YELLOW = "#257de0", "#f47230", "#00b894", "#f2a600"
 INK, MUTED, GRID = "#191919", "#666666", "#e7e7e7"
 # one colour per solver everywhere, so a series never changes colour between charts

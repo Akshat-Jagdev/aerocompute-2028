@@ -460,6 +460,35 @@ def test_cli_smoke(tmp_path):
     assert run("schedule", "tests/no_such_file.json").returncode != 0
 
 
+def test_kaggle_import_adds_a_run_once_and_rejects_changed_files(tmp_path):
+    import hashlib
+    import zipfile
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from import_kaggle import install
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    records.append(tmp_path / "l.jsonl", "benchmark", {"test": "kernel", "n": 3}, {"median_s": 1.0}, env={})
+    files = {"experiments.jsonl": (tmp_path / "l.jsonl").read_bytes(), "checks.json": b'{"gate_open": true}',
+             "metadata.json": json.dumps({"source": {"commit": commit}, "source_clean_after": True}).encode()}
+
+    def pack(name, content, run_id="20261223T000000Z"):
+        manifest = {"run_id": run_id, "quick_check_only": False, "commit": commit, "patches": [],
+                    "files": {k: {"sha256": hashlib.sha256(v).hexdigest()} for k, v in files.items()}}
+        with zipfile.ZipFile(tmp_path / name, "w") as z:
+            for k, v in (content | {"manifest.json": json.dumps(manifest).encode()}).items():
+                z.writestr(f"{run_id}/{k}", v)
+        return tmp_path / name
+
+    log, out, *_ = install(pack("good.zip", files), tmp_path)
+    assert records.verify(log)[0] and (out / "metadata.json").exists()
+    with pytest.raises(FileExistsError):
+        install(tmp_path / "good.zip", tmp_path)
+    for name, content, run_id in (("edited.zip", files | {"checks.json": b'{"gate_open": 1}'}, "20261223T000001Z"),
+                                  ("extra.zip", files | {"../escape": b""}, "20261223T000002Z"), ("path.zip", files, "../../x")):
+        with pytest.raises(ValueError):
+            install(pack(name, content, run_id), tmp_path)
+    assert len(list((tmp_path / "results").iterdir())) == 1
+
+
 # ---- dashboard ----
 def test_dashboard_shows_a_failed_run_without_an_error_ratio(monkeypatch):
     from streamlit.testing.v1 import AppTest
