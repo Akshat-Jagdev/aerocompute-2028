@@ -179,7 +179,7 @@ def order_study(log, sizes=(15, 31, 63)):
 
 
 def comparison(log):
-    """Per workload: fastest CPU and GPU case for one right-hand side (set-up + solve) and for many (solve only), with ratios."""
+    """Per workload: fastest CPU and GPU case including and excluding set-up for the same right-hand side, with ratios."""
     from . import report
     rows = [r for r in report.latest(log, "workload") if r["status"] == "ok"]
     out = []
