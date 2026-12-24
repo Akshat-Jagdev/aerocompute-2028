@@ -5,16 +5,16 @@ Terminal only, in the project folder. Run it once beforehand. No live timing: a 
 **0:00, the question.** "When is a GPU the right choice, if every answer has to be equally accurate? This is an independent project on generic equations, built with a lot of AI help."
 
 **0:15, evidence first.** `.venv/bin/python -m aerocompute claims`
-"Every headline number is recomputed from a tamper-evident log. Some are failures: C14 is a prediction interval that should have held 16 times in 20 and held 9."
+"These 25 headline numbers are recomputed from tamper-evident logs. Some are failures. A finish-time range that aimed to hold 18 times in 20 held only 10."
 
-**0:40, algorithm before processor.** Open `reports/m1-v1/report.md`, section *Workloads*.
-"Same 3D problem, same accuracy. Solve it once, and a simple CPU method wins. Solve it many times, and PETSc's multigrid wins, because set-up is paid once. My laptop's GPU wins neither."
+**0:40, algorithm before processor.** Open `reports/m1-v1b/report.md`, section *Workloads*.
+"Same 3D problem, same accuracy. Count the set-up, and a simple CPU method wins. Leave it out, and PETSc's multigrid wins, which matters if you can reuse the set-up. My laptop's GPU wins neither."
 
 **1:05, precision.** Section *thermal1*.
-"This is a published heat-conduction matrix. Single precision alone misses the target by a factor of 17, so it is logged as failed and never ranked."
+"This is a published heat-conduction matrix. My single-precision solver misses the target by a factor of 17, so it is logged as failed and never ranked."
 
-**1:20, planning real work.** `.venv/bin/python -m aerocompute --log results/m1-v1.jsonl plan configs/batch_example.json`
-"It places jobs using times measured under load, gives a range, and compares with the proven optimum. It names any job whose time is only an estimate. That matters: with estimated times, my optimiser once lost by 38%."
+**1:20, planning real work.** `.venv/bin/python -m aerocompute --log results/m1-v1b.jsonl plan configs/batch_example.json`
+"It places jobs using times measured under load and compares with the proven optimum. It gives a range, and right below it says how often that range held in testing: 10 times out of 20. So I would trust the placement, not the range."
 
 **1:50, limits.** "One laptop, small problems, and no GPU multigrid. The next NVIDIA run has to test the threaded direct solver, which may well beat the T4."
 

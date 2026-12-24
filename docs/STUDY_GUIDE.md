@@ -129,8 +129,9 @@ Read the [technical note](TECHNICAL_NOTE.md) first, then answer these without lo
 * **Why does PCG need symmetry and positive definiteness?** It minimises an energy that only exists for such matrices. That is why non-symmetric matrices are rejected.
 * **Why does PETSc need 6 iterations and Jacobi-PCG 257?** Multigrid removes slow, smooth errors on coarser grids. Jacobi only sees each unknown's neighbours. Multigrid pays with an expensive set-up.
 * **Why can float32 stall?** Its rounding error is about 6e-8 and is amplified by the matrix's condition number.
-* **What does the 90% interval mean?** With 19 calibration ratios, a new batch *like those* falls between the smallest and largest with probability 18/20. It says nothing about a different kind of batch.
-* **Why did the first interval fail?** It was calibrated on timed sizes and tested on estimated ones, so the batches were not alike.
+* **What does the 90% interval mean?** With 19 calibration ratios, a new batch falls between the smallest and largest with probability 18/20, *if* batch and machine behave as they did in calibration.
+* **Then why did it hold only 10 of 20 times?** The assumption broke: most misses were late finishes, so the machine had probably slowed since calibration. The mathematics is right; the condition was not met.
+* **What did the review find in the first design?** It calibrated on single runs but scored medians of three, so the two were never comparable.
 
 ## 9. Words to use carefully
 

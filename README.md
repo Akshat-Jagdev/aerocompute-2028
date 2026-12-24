@@ -17,7 +17,7 @@ That makes hardware choice an optimisation problem. This project studies it with
 
 ```bash
 .venv/bin/python -m aerocompute doctor     # what works on this machine, and how to fix what does not
-.venv/bin/python -m aerocompute claims     # recompute every headline number from the logs, in seconds
+.venv/bin/python -m aerocompute claims     # recompute 25 headline numbers from the logs, in seconds
 ```
 
 Earlier results: [technical report](docs/TECHNICAL_REPORT.md) · [generated tables](reports/report.md) · [two-page case study](docs/CASE_STUDY.md)
@@ -29,11 +29,11 @@ Earlier results: [technical report](docs/TECHNICAL_REPORT.md) · [generated tabl
 
 | Question | Answer at equal accuracy |
 |---|---|
-| 3D variable-coefficient diffusion, 95³, solved once | Simple CPU solver 0.73 s, M1 GPU 1.46 s, PETSc 1.51 s |
-| The same, per solve when repeated many times | PETSc 0.25 s, simple CPU solver 0.73 s, M1 GPU 1.44 s |
-| Published unstructured matrix (thermal1) | PETSc 0.17 s, best simple CPU solver 0.73 s. Single precision alone fails |
-| Do predicted finish times hold on unseen batches? | 9 of 20 in the first design (80% expected). 19 of 20 after recalibration (90% expected) |
-| Does the optimised plan beat earliest finish? | Yes on 5 of 5 batches when every size was timed. Not reliably when sizes were estimated |
+| 3D variable-coefficient diffusion, 95³, set-up included | Simple CPU solver 0.72 s, M1 GPU 1.47 s, PETSc 1.65 s |
+| The same, solve only | PETSc 0.25 s, simple CPU solver 0.71 s, M1 GPU 1.44 s |
+| Published unstructured matrix (thermal1), set-up included | PETSc 0.20 s, best simple CPU solver 0.76 s. Plain float32 PCG fails |
+| Does the optimised plan beat earliest finish? | Usually: ahead on 11 of 14 batches, median time 12 to 16% lower. Longest-first is about as good |
+| Do predicted time ranges hold? | **No.** Aimed for 90%; held 16 of 20 and 10 of 20 times |
 
 None of this has run on an NVIDIA GPU yet.
 
@@ -132,7 +132,7 @@ benchmark. The GTX and Kaggle measurements remain separate from the invented fle
 
 ## Audit trail
 
-Every run, including failures that Python can catch, is appended to `results/experiments.jsonl` with its parameters, environment, code commit when available, and a hash
+Measurement commands (`converge`, `converge3d`, `cavity`, `bench`, `kernel`, `profile`, `live`, `study`, `float32`, `workload`, `measure-dispatch`) append every run, including failures that Python can catch, to the log chosen with `--log`, with its parameters, environment, code commit when available, and a hash
 of the previous record. The imported GTX records have no source commit; a valid chain verifies their internal consistency, not their provenance. A process killed by the system leaves no record. `verify` detects edits, reordering and deletions in the middle. It cannot detect someone rewriting the whole
 file, or removing the newest lines unless the last hash was noted elsewhere (`reports/manifest.json` records it).
 

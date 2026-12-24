@@ -79,7 +79,7 @@ Independent research prototype on generic equations. Not an FIA tool, no complia
 
 ## Workloads without a direct-solver shortcut: CPU against GPU at equal accuracy (measured)
 
-One right-hand side pays for set-up and solve. With many, only the solve matters. Ratios above 1 mean the GPU was faster.
+Each run solves the same right-hand side with fresh set-up. Solve-only times exclude set-up. Reuse across different right-hand sides was not measured. Ratios above 1 mean the GPU was faster.
 
 | workload | unknowns | fastest CPU, one right-hand side, set-up + solve | ms | fastest GPU | ms | GPU speed-up [95% CI] |
 |---|---|---|---|---|---|---|
@@ -88,7 +88,7 @@ One right-hand side pays for set-up and solve. With many, only the solve matters
 | diffusion3d-95 | 857375 | pcg float32 torch-cpu | 730.52 | pcg float32 torch-mps | 1456.96 | 0.50 [0.48, 0.52] |
 | thermal1 | 82654 | petsc-cg-gamg float64 petsc-2 | 170.53 |  |  |  |
 
-| workload | unknowns | fastest CPU, many right-hand sides, solve only | ms | fastest GPU | ms | GPU speed-up [95% CI] |
+| workload | unknowns | fastest CPU, solve only | ms | fastest GPU | ms | GPU speed-up [95% CI] |
 |---|---|---|---|---|---|---|
 | diffusion3d-31 | 29791 | petsc-cg-gamg float64 petsc-1 | 4.39 | pcg float32 torch-mps | 206.96 | 0.02 [0.02, 0.02] |
 | diffusion3d-63 | 250047 | petsc-cg-gamg float64 petsc-2 | 55.45 | pcg float32 torch-mps | 359.31 | 0.15 [0.11, 0.16] |

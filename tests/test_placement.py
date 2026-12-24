@@ -230,15 +230,17 @@ def test_zero_capacity_and_absent_memory_rows():
 def test_cli_withholds_mixed_rule_interval(monkeypatch, capsys):
     from aerocompute import __main__ as cli
 
-    record = dict(params={}, result=profile(ratios=[0.9, 1.1]), status="ok", time_utc="", environment={})
+    record = dict(params={}, params_hash="h", result=profile(ratios=[0.9, 1.1]), status="ok", time_utc="", environment={})
     monkeypatch.setattr(cli, "expect", lambda *_: {"jobs": [{"type": "m", "count": 1}]})
-    monkeypatch.setattr(cli.report, "latest", lambda *_: [record])
+    tested = dict(record, result={"inside_interval": 1, "predictions": 7})
+    monkeypatch.setattr(cli.report, "latest", lambda _, kind: [record if kind == "runtime-profile" else tested])
     monkeypatch.setattr(cli.records, "environment", lambda: {})
     cli.show_plan(None, "optimised", None)
     assert "aims to cover" not in capsys.readouterr().out
     record["params"]["coverage_batches"] = 3
     cli.show_plan(None, "optimised", None)
-    assert "exchangeable single runs" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "exchangeable single runs" in out and "1 of 7 fresh batches" in out
 
 
 def test_dispatch_executes_solo_queues_and_scores_separate_single_runs(monkeypatch):

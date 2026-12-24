@@ -1,14 +1,25 @@
 # HANDOVER
 
-**Owner:** Claude Code, 23 December 2026: v1.0 candidate on local branch `v1-candidate`. Claude owns every file. Codex reviews **read-only** and writes no project files; Claude records its findings below.
-**Next:** Codex review, then Claude fixes, then Akshat decides on a push and runs the second T4 session.
+**Owner:** Claude Code, 24 December 2026: v1.0 candidate on local branch `v1-candidate`. Codex's branch `codex-improvements` (to 085c52b) is reviewed and merged; Codex holds no files.
+**Next:** Akshat approves a push, then runs the second T4 session with the pinned notebook (`KAGGLE_RUN.md`). Then import the ZIP and update claims.
 **Rule from Akshat:** commit after every file save. Do not push, publish or send anything without Akshat's approval.
 
 ## v1.0 candidate — 23 December 2026
 
 New: `elliptic.py`, `workloads.py`, `petsc*.py` (3D diffusion, thermal1, PETSc baseline), `placement.py` and `runtime.py` (measured dispatch), `claims.py`, `doctor.py`, `schemas/`, CI, Linux lock.
-Evidence: `results/m1-v1.jsonl` (85 records, head 585b7c053eaf), `reports/m1-v1/`, `docs/claims.json`, `docs/EVIDENCE.md`. Older logs and reports are unchanged.
-Not run: second T4 session, threaded direct solver on T4, Linux lock, CI. Nothing pushed. Start with `docs/TECHNICAL_NOTE.md`.
+Evidence: `results/m1-v1b.jsonl` (83 records, head 26f02dc23f6a) and, for the 2047² benchmark only, `results/m1-v1.jsonl` (85 records, head 585b7c053eaf). `docs/claims.json` (25), `docs/EVIDENCE.md`. Older logs are unchanged.
+121 tests pass on the M1. Not run: second T4 session, threaded direct solver on T4, Linux lock, CI. Nothing pushed. Start with `docs/TECHNICAL_NOTE.md`.
+
+| Codex finding on a4c2dd7 | Answer |
+|---|---|
+| 1. Interval compared single runs with medians | Redesigned and remeasured. It still missed its aim (16 and 10 of 20); reported |
+| 2. Solo-timing plan never executed | Now executed. Old figure withdrawn |
+| 3, 7, 10 to 13. Eligibility, tiny numbers, log newline, non-finite results, device counts, timeout | Fixed, with tests |
+| 4. Notebook has no source commit | Pinned as the last step before the push |
+| 5. Many right-hand sides inferred | Reworded: solve only, reuse not measured |
+| 6, 8. Best checkpoint, convergence and PETSc residual | Recorded, remeasured |
+| 9. Claims incomplete | Orders derived from errors; 25 selected claims, described as such |
+| 14. CI does not prove PETSc ran | Assertion added. CI itself has never run |
 
 ## State
 

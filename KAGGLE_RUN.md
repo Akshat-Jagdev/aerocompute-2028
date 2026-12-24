@@ -13,7 +13,7 @@ You need a Kaggle account that can use a GPU and the internet (Kaggle may ask fo
 .venv/bin/streamlit run app.py
 ```
 
-**What this version adds.** A multi-threaded direct CPU solver, all CPU threads for every CPU solver, 3D diffusion and a published thermal matrix against PETSc,
+**What this version adds.** A multi-threaded direct CPU solver, all CPU threads allowed for every CPU solver, 3D diffusion and a published thermal matrix against PETSc,
 and schedules tested on unseen batches. The PETSc baseline and the matrix are downloaded during the run, so keep the internet on.
 
 **Time.** The first run took 59 minutes. The new stages have not been timed on Kaggle. The notebook stops starting work after `MAX_HOURS = 5`.

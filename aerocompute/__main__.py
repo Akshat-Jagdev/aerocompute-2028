@@ -121,6 +121,10 @@ def show_plan(path, rule, log):
         print(f"  worker {slot} ({device}): " + ", ".join(f"{names.count(n)} x {n}" for n in dict.fromkeys(names)))
     print(f"predicted finish {p['predicted_s']:.2f} s"
           + (f", interval {p['interval_s'][0]:.2f} to {p['interval_s'][1]:.2f} s (aims to cover {p['coverage']:.0%} of batches, assuming exchangeable single runs under the same workload distribution and machine conditions)" if p["interval_s"] else ""))
+    if p["interval_s"]:
+        tested = [r for r in report.latest(log, "dispatch-validation") if r["status"] == "ok" and r["params_hash"] == record["params_hash"]]
+        print("  " + (f"when tested, {tested[-1]['result']['inside_interval']} of {tested[-1]['result']['predictions']} fresh batches finished inside such an interval" if tested
+                      else "this interval has not been tested on fresh batches"))
     if p["estimated"]:
         print(f"NOTE: no timing profile, accuracy not guaranteed, estimated from neighbouring sizes and possibly several times off: {', '.join(sorted(set(p['estimated'])))}")
     print(f"exact optimum under the same run times {p['optimum_s']:.2f} s" if p["optimum_s"] else "exact optimum: not proved for this batch")

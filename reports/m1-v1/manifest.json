@@ -23,9 +23,9 @@
    "cpu",
    "mps"
   ],
-  "git_commit": "fb87e65",
+  "git_commit": "5375abf",
   "git_dirty": true,
-  "power": "Now drawing from 'Battery Power'",
-  "load_average": 7.65576171875
+  "power": "Now drawing from 'AC Power'",
+  "load_average": 3.505859375
  }
 }
