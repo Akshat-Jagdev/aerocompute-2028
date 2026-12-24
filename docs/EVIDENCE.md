@@ -6,22 +6,27 @@ Brackets are 95% intervals within one session. They do not cover other machines 
 | id | claim | claimed | recomputed | log | what it does not show |
 |---|---|---|---|---|---|
 | C1 | 2D Poisson observed order on the finest grid pair, T4 run | 2.01 | 2.006 | `results/kaggle-20261223T094853Z.jsonl` | Smooth solution on a square. |
-| C2 | 3D variable-coefficient diffusion observed order on the finest grid pair | 2.04 | 2.037 | `results/m1-v1.jsonl` | Smooth solution on a cube, coefficient contrast about 20. |
+| C2 | 3D variable-coefficient diffusion observed order on the finest grid pair | 2.04 | 2.037 | `results/m1-v1b.jsonl` | Smooth solution on a cube, coefficient contrast about 20. |
 | C3 | Lid-driven cavity at Re = 100 against a published spectral solution, largest difference after extrapolation | <= 1e-05 | 6.327e-06 | `results/kaggle-20261223T094853Z.jsonl` | 2D laminar flow only. |
 | C4 | Largest error of any ranked 2D answer, as a multiple of the grid's own error (T4) | <= 1.05 | 1.029 | `results/kaggle-20261223T094853Z.jsonl` | Accuracy target, not a speed claim. |
-| C5 | Largest error of any ranked 3D or sparse answer, as a multiple of its limit | <= 1 | 0.9885 | `results/m1-v1.jsonl` | The sparse limit is distance to a float64 reference: that matrix has no exact solution. |
-| C6 | Largest relative difference between this project's float64 answers and PETSc's | <= 1e-10 | 8.499e-12 | `results/m1-v1.jsonl` | Two codes solving the same assembled system. It does not test the discretisation. |
-| C7 | T4 against the fastest iterative CPU solver, 2047 squared, default 2 CPU threads | 9.27 | 9.268 [9.175, 9.333] | `results/kaggle-20261223T094853Z.jsonl` | 8.84 with all 4 CPU threads (reports/kaggle-20261223T094853Z/summary.md). One session. |
-| C8 | T4 against the direct CPU solver on ONE thread, 2047 squared | 1.28 | 1.277 [1.246, 1.308] | `results/kaggle-20261223T094853Z.jsonl` | Not a win over the best CPU code: the threaded solver has not been timed on that machine. |
-| C9 | GTX 960 against the fastest iterative CPU solver, 2047 squared | 8.82 | 8.82 [7.248, 9.316] | `results/gtx960.jsonl` | Supplied log without source commit or CPU name. |
-| C10 | Direct solver gain from using all CPU threads, 2047 squared, M1 | 2.75 | 2.748 [2.654, 2.803] | `results/m1-v1.jsonl` | One machine, one session. The gain on the T4 machine is unknown. |
-| C11 | M1 GPU against the fastest iterative CPU solver, 2047 squared | 1.04 | 1.037 [1.034, 1.043] | `results/m1-v1.jsonl` | One machine, one session. The direct solver was 13 times faster than both. |
-| C12 | M1 GPU against the fastest CPU solver, 3D diffusion 95 cubed, one right-hand side | 0.50 | 0.5014 [0.4758, 0.5201] | `results/m1-v1.jsonl` | One machine, one session. The GPU has no multigrid here. |
-| C13 | M1 GPU against the fastest CPU solver, 3D diffusion 95 cubed, solve only | 0.17 | 0.1721 [0.1464, 0.1784] | `results/m1-v1.jsonl` | One machine, one session. Compares unlike methods: PETSc multigrid on CPU, Jacobi-PCG on GPU. |
-| C14 | Dispatch run 1: finish times inside a nominal 80% interval, of 20 (failed) | 9 | 9 | `results/m1-v1.jsonl` | Reported because it failed. |
-| C15 | Dispatch run 2, some sizes estimated: inside a nominal 90% interval, of 20 | 19 | 19 | `results/m1-v1.jsonl` | Interval is wide: 0.84 to 1.87 times the prediction. |
-| C16 | Dispatch run 2: optimised plan time over earliest finish, worst batch | 1.38 | 1.377 | `results/m1-v1.jsonl` | Shows that the optimiser can lose when run times are estimated. |
-| C17 | Dispatch run 3, every size timed: inside a nominal 90% interval, of 20 | 19 | 19 | `results/m1-v1.jsonl` | Five batches; the four rules on one batch are not independent. |
-| C18 | Dispatch run 3: optimised plan time over earliest finish, median batch | 0.81 | 0.8123 | `results/m1-v1.jsonl` | Five batches on one laptop. |
-| C19 | Dispatch run 3: optimised plan time over earliest finish, worst batch | 0.91 | 0.9056 | `results/m1-v1.jsonl` | Five batches on one laptop. |
-| C20 | M1 GPU run time at 47 cubed over that at 63 cubed (less work, longer time) | 1.8 | 1.774 | `results/m1-v1.jsonl` | The cause inside the GPU software was not investigated. |
+| C5 | Largest error of any ranked 3D or sparse answer, as a multiple of its limit | <= 1 | 0.9885 | `results/m1-v1b.jsonl` | The sparse limit is distance to a float64 reference: no analytical solution is supplied with that matrix. |
+| C6 | Largest relative difference between this project's float64 answers and PETSc's | <= 1e-10 | 8.499e-12 | `results/m1-v1b.jsonl` | Two codes solving the same assembled system. It does not test the discretisation. |
+| C7 | T4 against the fastest iterative CPU solver, 2047 squared, default 2 CPU threads | 9.27 | 9.268 [9.175, 9.333] | `results/kaggle-20261223T094853Z.jsonl` | One session. The all-thread figure is the next claim. |
+| C8 | T4 against the fastest iterative CPU solver, 2047 squared, all 4 CPU threads | 8.84 | 8.836 [8.621, 9.076] | `reports/kaggle-20261223T094853Z/threads.jsonl` | One session. The threaded direct solver was not timed there. |
+| C9 | T4 against the direct CPU solver on ONE thread, 2047 squared | 1.28 | 1.277 [1.246, 1.308] | `results/kaggle-20261223T094853Z.jsonl` | Not a win over the best CPU code: the threaded solver has not been timed on that machine. |
+| C10 | GTX 960 against the fastest iterative CPU solver, 2047 squared | 8.82 | 8.82 [7.248, 9.316] | `results/gtx960.jsonl` | Supplied log without source commit or CPU name. |
+| C11 | Direct solver gain from using all CPU threads, 2047 squared, M1 | 2.75 | 2.748 [2.654, 2.803] | `results/m1-v1.jsonl` | The gain on the T4 machine is unknown. |
+| C12 | M1 GPU against the fastest iterative CPU solver, 2047 squared | 1.04 | 1.037 [1.034, 1.043] | `results/m1-v1.jsonl` | The direct solver was 13 times faster than both. |
+| C13 | M1, 3D diffusion 95 cubed, set-up and solve: CPU PCG float32, seconds | 0.72 | 0.7205 | `results/m1-v1b.jsonl` | One laptop, one session on battery. |
+| C14 | M1, 3D diffusion 95 cubed, solve only: PETSc multigrid on 2 ranks, seconds | 0.25 | 0.2513 | `results/m1-v1b.jsonl` | Each solve had its own set-up. Reusing the set-up for other right-hand sides is inferred, not measured. |
+| C15 | M1 GPU against the fastest CPU solver, 3D diffusion 95 cubed, set-up and solve | 0.49 | 0.49 [0.4719, 0.5075] | `results/m1-v1b.jsonl` | One laptop, one session on battery. The GPU has no multigrid here. |
+| C16 | M1 GPU against the fastest CPU solver, 3D diffusion 95 cubed, solve only | 0.17 | 0.1748 [0.1614, 0.1904] | `results/m1-v1b.jsonl` | Unlike methods: PETSc multigrid on CPU, Jacobi-PCG on GPU. |
+| C17 | Plain float32 PCG on thermal1: best checkpoint, as a multiple of the accuracy limit (all cases failed) | 17.5 | 17.49 | `results/m1-v1b.jsonl` | This solver and its checkpoints only, not every float32 method. |
+| C18 | Memory at 95 cubed, NumPy PCG float32, bytes per unknown | 60 | 59.88 | `results/m1-v1b.jsonl` | Solver allocations only. |
+| C19 | Finish times inside a 90% interval, of 20, some job sizes estimated (missed the aim of 18) | 16 | 16 | `results/m1-v1b.jsonl` | One laptop, one session on battery. |
+| C20 | Finish times inside a 90% interval, of 20, every job size timed (missed the aim of 18) | 10 | 10 | `results/m1-v1b.jsonl` | Other software may have been running on the laptop. |
+| C21 | Optimised plan time over earliest finish, median of 7 batches, some sizes estimated | 0.84 | 0.8358 | `results/m1-v1b.jsonl` | Ahead on 5 of 7 batches. |
+| C22 | Optimised plan time over earliest finish, median of 7 batches, every size timed | 0.88 | 0.8808 | `results/m1-v1b.jsonl` | Ahead on 6 of 7 batches. Longest-first was as good (0.86). |
+| C23 | Optimised plan time over earliest finish, worst batch in both runs | 1.03 | 1.029 | `results/m1-v1b.jsonl` | From the run with estimated sizes. |
+| C24 | Measured over predicted finish, plans made from jobs timed alone, every size timed | 1.34 | 1.342 | `results/m1-v1b.jsonl` | The plan was executed. 1.05 for plans made from times under load. |
+| C25 | M1 GPU run time at 47 cubed over that at 63 cubed (less work, longer time) | 1.8 | 1.786 | `results/m1-v1b.jsonl` | Timed alone. The cause was not investigated. |

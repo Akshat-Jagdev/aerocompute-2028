@@ -177,13 +177,13 @@ Workers: 3 cpu (PETSc CG + GAMG, one rank, float64), 1 gpu (pcg torch-mps float3
 | job type | worker | alone, ms | all workers busy, ms | samples busy |
 |---|---|---|---|---|
 | diffusion3d-31 | cpu | 72.60 | 111.96 | 23 |
-| diffusion3d-31 | gpu | 213.27 | 218.66 | 10 |
+| diffusion3d-31 | gpu | 213.27 | 215.65 | 10 |
 | diffusion3d-47 | cpu | 272.78 | 412.38 | 25 |
-| diffusion3d-47 | gpu | 613.25 | 670.54 | 10 |
-| diffusion3d-63 | cpu | 726.21 | 1102.58 | 24 |
-| diffusion3d-63 | gpu | 345.73 | 468.20 | 10 |
-| diffusion3d-79 | cpu | 1515.00 | 2284.71 | 28 |
-| diffusion3d-79 | gpu | 1708.80 | 2054.71 | 10 |
+| diffusion3d-47 | gpu | 613.25 | 668.92 | 10 |
+| diffusion3d-63 | cpu | 726.21 | 1099.70 | 24 |
+| diffusion3d-63 | gpu | 345.73 | 460.96 | 10 |
+| diffusion3d-79 | cpu | 1515.00 | 2281.75 | 28 |
+| diffusion3d-79 | gpu | 1708.80 | 2047.03 | 10 |
 | thermal1 | cpu | 232.01 | 352.01 | 23 |
 
 | not eligible | reason |
@@ -194,7 +194,7 @@ Workers: 3 cpu (PETSc CG + GAMG, one rank, float64), 1 gpu (pcg torch-mps float3
 
 Job types never timed, only estimated: diffusion3d-39, diffusion3d-55, diffusion3d-71. Calibration batches: 9.
 
-5 batches the profile never saw, 3 rounds each. Finish time fell inside the predicted interval in 9 of 20 cases (nominal 80%; rules on one batch are not independent). Prediction error: median 5.5%, worst 27.9%. Plans from one-at-a-time timings took 1.38 times as long as predicted.
+**Superseded design: do not quote its coverage.** It calibrated on single runs and scored medians of 3 rounds across four rules: 9 of 20 inside, nominal 80%.
 
 | rule | measured time / earliest finish, median | best | worst | largest predicted gap to the optimum | optimum proved |
 |---|---|---|---|---|---|
@@ -207,7 +207,7 @@ Job types never timed, only estimated: diffusion3d-39, diffusion3d-55, diffusion
 
 Job types never timed, only estimated: diffusion3d-43, diffusion3d-59, diffusion3d-75. Calibration batches: 19.
 
-5 batches the profile never saw, 3 rounds each. Finish time fell inside the predicted interval in 19 of 20 cases (nominal 90%; rules on one batch are not independent). Prediction error: median 8.5%, worst 57.1%. Plans from one-at-a-time timings took 1.23 times as long as predicted.
+**Superseded design: do not quote its coverage.** It calibrated on single runs and scored medians of 3 rounds across four rules: 19 of 20 inside, nominal 90%.
 
 | rule | measured time / earliest finish, median | best | worst | largest predicted gap to the optimum | optimum proved |
 |---|---|---|---|---|---|
@@ -220,7 +220,7 @@ Job types never timed, only estimated: diffusion3d-43, diffusion3d-59, diffusion
 
 Job types never timed, only estimated: none. Calibration batches: 19.
 
-5 batches the profile never saw, 3 rounds each. Finish time fell inside the predicted interval in 19 of 20 cases (nominal 90%; rules on one batch are not independent). Prediction error: median 5.4%, worst 15.0%. Plans from one-at-a-time timings took 1.56 times as long as predicted.
+**Superseded design: do not quote its coverage.** It calibrated on single runs and scored medians of 3 rounds across four rules: 19 of 20 inside, nominal 90%.
 
 | rule | measured time / earliest finish, median | best | worst | largest predicted gap to the optimum | optimum proved |
 |---|---|---|---|---|---|
