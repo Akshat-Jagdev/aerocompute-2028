@@ -1,6 +1,7 @@
 import hashlib
 import io
 import math
+import subprocess
 import tarfile
 
 import numpy as np
@@ -185,11 +186,16 @@ def test_pcg_is_not_fooled_by_the_size_of_the_numbers(size):
         elliptic.Solver("pcg", "numpy", "float64", s).solve(1e-4)
 
 
-def test_one_broken_case_is_recorded_and_does_not_lose_the_others(tmp_path, monkeypatch):
+@pytest.mark.parametrize("failure", ["device lost", "timed out", "non-finite"])
+def test_one_broken_case_is_recorded_and_does_not_lose_the_others(tmp_path, monkeypatch, failure):
     real = workloads.Case.run
 
     def run(self, tol):
         if self.dtype == "float32":
+            if failure == "non-finite":
+                return (*real(self, tol)[:4], math.nan, True)
+            if failure == "timed out":
+                raise subprocess.TimeoutExpired("worker", 1)
             raise RuntimeError("device lost")
         return real(self, tol)
 
@@ -197,7 +203,7 @@ def test_one_broken_case_is_recorded_and_does_not_lose_the_others(tmp_path, monk
     monkeypatch.setattr(workloads, "cases", lambda ranks: [("pcg", "numpy", "float64"), ("pcg", "numpy", "float32")])
     workloads.run_system(tmp_path / "l.jsonl", elliptic.diffusion(7), 2, [], 60, 1, {})
     found = {r["params"]["dtype"]: r for r in records.read(tmp_path / "l.jsonl") if r["kind"] == "workload"}
-    assert found["float64"]["status"] == "ok" and found["float32"]["status"] == "failed" and "device lost" in found["float32"]["error"]
+    assert found["float64"]["status"] == "ok" and found["float32"]["status"] == "failed" and failure in found["float32"]["error"]
 
 
 def test_failure_reports_the_best_checkpoint_not_the_last(tmp_path, monkeypatch):
@@ -209,7 +215,18 @@ def test_failure_reports_the_best_checkpoint_not_the_last(tmp_path, monkeypatch)
 
 def test_log_without_a_final_newline_survives_an_append(tmp_path):
     log = tmp_path / "l.jsonl"
+    assert not records.verify(log)[0]
     records.append(log, "x", {}, env={})
     log.write_text(log.read_text().rstrip("\n"))
     records.append(log, "x", {}, env={})
     assert records.verify(log)[0] and len(records.read(log)) == 2
+
+
+@pytest.mark.parametrize("magnitude", [1e-200, 1e-50, 1e50, 1e200])
+@pytest.mark.parametrize("method", ["pcg", "pcg-refined"])
+def test_scale_before_conversion_and_check_in_original_units(magnitude, method):
+    s = system(np.eye(2), magnitude * np.array([1., 2.]))
+    x, iterations, met = solve(s, method=method, dtype="float32", accept=lambda y: s.residual(y) < 1e-6)
+    assert met and iterations == 1
+    assert s.residual(x) < 1e-6
+    assert s.residual(np.zeros(2)) == pytest.approx(1)

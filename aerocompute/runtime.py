@@ -6,7 +6,7 @@ validate  coverage: fresh random batches, one run each, same rule. Rules: other 
 plan      the tool itself: a batch file in, a placement with a time interval out
 
 The interval is split conformal prediction. With c calibration batches, a new ratio falls between the smallest and largest with
-probability (c - 1) / (c + 1), IF it is exchangeable with them: same batch generator, same rule, one run, machine in the same state.
+probability at least (c - 1) / (c + 1) (exact without ties), IF it is exchangeable with them: same batch generator, same rule, one run, machine in the same state.
 So the interval is given for the optimised rule only, and real batches unlike the random ones have no guarantee.
 """
 import json
@@ -183,12 +183,12 @@ def runtime(profile, name, kind, basis="loaded"):
 
 
 def memory_need(profile, name, kind):
-    """Bytes measured for this type, or for the next larger measured cube, so an unmeasured size is never underestimated. None if unknown."""
-    table = profile["memory_bytes"]
-    if name in table:
-        return table[name].get(kind)
-    n = int(name.rpartition("-")[2])
-    return min(((int(k.rpartition("-")[2]), v.get(kind)) for k, v in table.items() if k.startswith("diffusion3d-") and int(k.rpartition("-")[2]) >= n), key=lambda x: x[0])[1]
+    """Use the next profiled cube as an estimate, not a guaranteed upper bound."""
+    if name not in profile["loaded"]:
+        n = int(name.rpartition("-")[2])
+        sizes = (int(k.rpartition("-")[2]) for k in profile["loaded"] if k.startswith("diffusion3d-"))
+        name = f"diffusion3d-{min(k for k in sizes if k >= n)}"
+    return profile["memory_bytes"].get(name, {}).get(kind)
 
 
 def problem(profile, batch, basis="loaded"):
@@ -210,9 +210,9 @@ def problem(profile, batch, basis="loaded"):
             need, have = None if t is None else memory_need(profile, name, d.name), profile["memory_limit_bytes"].get(d.name)
             if t is None:
                 why.append(f"{d.name}: cannot solve it accurately")
-            elif have and need is None:
+            elif have is not None and need is None:
                 why.append(f"{d.name}: memory need unknown")
-            elif have and need > have:
+            elif have is not None and need > have:
                 why.append(f"{d.name}: needs {need / 1e9:.2f} GB, has {have / 1e9:.2f} GB")
             else:
                 times[d.name] = t

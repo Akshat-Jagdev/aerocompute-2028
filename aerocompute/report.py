@@ -188,8 +188,8 @@ def workload_sections(log):
     compared = workloads.comparison(log)
     if compared:
         out += ["## Workloads without a direct-solver shortcut: CPU against GPU at equal accuracy (measured)", "",
-                "One right-hand side pays for set-up and solve. With many, only the solve matters. Ratios above 1 mean the GPU was faster.", ""]
-        for phase, title in (("total", "one right-hand side, set-up + solve"), ("solve", "many right-hand sides, solve only")):
+                "Each run solves the same right-hand side with fresh set-up. Solve-only times exclude set-up. Reuse across different right-hand sides was not measured. Ratios above 1 mean the GPU was faster.", ""]
+        for phase, title in (("total", "one right-hand side, set-up + solve"), ("solve", "solve only")):
             out += [table(["workload", "unknowns", f"fastest CPU, {title}", "ms", "fastest GPU", "ms", "GPU speed-up [95% CI]"],
                           [[c["workload"], c["unknowns"], label(p["cpu"]), p["cpu"] and ms(p["cpu"]["result"][phase]["median_s"]),
                             label(p["gpu"]), p["gpu"] and ms(p["gpu"]["result"][phase]["median_s"]), span(p)] for c in compared for p in [c[phase]]]), ""]

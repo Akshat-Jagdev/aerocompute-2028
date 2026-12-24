@@ -36,7 +36,11 @@ class System:
 
     def residual(self, x):
         """True relative residual from the assembled matrix, in float64: independent of the solver's own operator."""
-        return float(np.linalg.norm(self.b - self.A @ np.asarray(x, dtype=np.float64).ravel()) / np.linalg.norm(self.b))
+        residual = self.b - self.A @ np.asarray(x, dtype=np.float64).ravel()
+        peak = float(np.max(np.abs(self.b)))
+        if peak == 0:
+            return 0.0 if not np.any(residual) else math.inf
+        return float(np.linalg.norm(residual / peak) / np.linalg.norm(self.b / peak))
 
 
 def coefficient(x, y, z):
@@ -251,13 +255,25 @@ class Solver:
 
     def solve(self, tol, accept=None):
         """Host right-hand side in, host float64 answer out: copies are part of the cost. Returns (x, iterations, tol met or None)."""
-        host = lambda be, x: np.asarray(be.numpy(x), dtype=np.float64).ravel()
+        # Scale on the host before a float32 cast can erase a nonzero RHS or overflow.
+        rhs = self.system.b.reshape(self.op.shape)
+        peak = float(np.max(np.abs(rhs)))
+        if not math.isfinite(peak):
+            raise ValueError("the right-hand side is not finite")
+        scaled = peak != 0 and not 1e-10 < peak < 1e10
+        if scaled:
+            rhs = rhs / peak
+
+        def host(be, x):
+            y = np.asarray(be.numpy(x), dtype=np.float64).ravel()
+            return y * peak if scaled else y
+
         check = lambda be: accept and (lambda x: accept(host(be, x)))
         if self.method == "pcg":
-            x, k, met = pcg(self.op, self.be.array(self.system.b.reshape(self.op.shape)), tol, accept=check(self.be))
+            x, k, met = pcg(self.op, self.be.array(rhs), tol, accept=check(self.be))
             return host(self.be, x), k, met
         be, op, step, total = self.be64, self.op64, 0, 0
-        b = be.array(self.system.b.reshape(op.shape))
+        b = be.array(rhs)
         x, r, norm0 = 0 * b, be.clone(b), math.sqrt(be.dot(b, b))
         if norm0 == 0:
             return host(be, x), 0, tol
