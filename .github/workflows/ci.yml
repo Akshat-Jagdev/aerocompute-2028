@@ -58,7 +58,7 @@ jobs:
       - uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
         with:
           init-shell: none
-      - run: micromamba create -y -p .petsc -f env/petsc.yml
+      - run: micromamba create -y -p ./.petsc -f env/petsc.yml
       - run: python -m pytest -q -rs tests/test_workloads.py
       # Shared runners are noisy: this shows the benchmark runs and is accurate, not how fast anything is.
       - run: python -m aerocompute --log out.jsonl workload configs/workloads_quick.json

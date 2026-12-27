@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 WORKER = Path(__file__).with_name("petsc_worker.py")
-HELP = "create it with 'micromamba create -y -p .petsc -f env/petsc.yml', or set AEROCOMPUTE_PETSC to an environment that has petsc4py"
+HELP = "create it with 'micromamba create -y -p ./.petsc -f env/petsc.yml', or set AEROCOMPUTE_PETSC to an environment that has petsc4py"
 ENV = {"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"}      # ranks are the parallelism
 
 

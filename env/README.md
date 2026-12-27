@@ -17,7 +17,7 @@ On an Apple M1, use `requirements.lock` as in the main README.
 PETSc has its own Python, so its libraries cannot affect PyTorch's. Install [micromamba](https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html), then:
 
 ```bash
-micromamba create -y -p .petsc -f env/petsc.yml
+micromamba create -y -p ./.petsc -f env/petsc.yml
 ```
 
 For another location, set `AEROCOMPUTE_PETSC` to that environment's folder.
