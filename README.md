@@ -4,7 +4,8 @@
 
 From 2028, Formula 1's rules let teams use GPUs as well as CPUs for aerodynamic simulation, and cap the *rated thermal design
 power* of the installed processors at 125 kW ([what the rules say, with page references](docs/REGULATION_RESEARCH.md)).
-That makes hardware choice an optimisation problem. This project studies it with open, generic problems:
+That makes hardware choice an optimisation problem, and it is why I built this: if rated power is the limit, a GPU has to earn its
+share of it. The project studies the question with open, generic problems:
 
 1. **Verified solvers**: a 2D Poisson equation with a known answer, and a small Navier-Stokes solver for the lid-driven cavity.
 2. **Fair measurements**: CPU and GPU are timed only when they reach the same accuracy.
